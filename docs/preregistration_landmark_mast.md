@@ -55,3 +55,27 @@ Power reference: the synthetic study (NOTES.md 2026-11-23).
 
 Primary: G (F over M) +0.0114 (+0.0097 to +0.0130 over 20 splits): improves. Chronological split (secondary):
 -0.0067 (-0.0112 to -0.0018). Full output in NOTES.md 2026-11-29.
+
+### Amendment 1 (2026-11-29, after the result; specified before any of it is computed)
+
+The chronological gain was negative while the random-split gain was positive. Chosen after seeing both, and stated as
+such: **for any claim about later campaigns, the primary is a rolling-origin evaluation by campaign**; the registered
+random-split result stays as registered and is reported as the within-campaign estimate.
+
+(1) Rolling origin (`scripts/landmark_mast_rolling.py`). Steps: train M5-M6, test M7; train M5-M7, test M8; train
+M5-M8, test M9. In each step the last training campaign is the validation block for early stopping (the learner is
+fitted on the earlier training campaigns, the iteration with the lowest log loss on the validation block is kept), and
+the test campaign is scored once. Arms: M; F; F_ns = F without the saddle-array (lm) columns. Primary: F - M Brier
+gain per step, 95% interval from 1,000 resamples of test discharges; no pooled interval across steps. Decision rules,
+fixed now: (a) F - M negative at the later steps with F_ns - M equally negative: drift or campaign-specific input
+behaviour, not the saddle correction; (b) negative only where the saddle period (24782-30473) straddles training and
+test, with F_ns recovering: the saddle correction; (c) mixed signs or positive in some steps: the M8-M9 result is not
+general, and no claim about campaigns is made; (d) negative in every step, F_ns also negative, while the random-split
+gain is positive: consistent with near-repeat leakage in random splits, checked by (3).
+(2) Descriptive, no decision: for the registered chronological split refitted with the registered settings and for
+each rolling step, the positive share and constant Brier per period, pooled AUC and calibration intercept and slope
+of F and M, F - M by label type (recorded, candidate) and by test campaign, counts of recorded and candidate
+discharges per campaign, and each campaign's shot range against the saddle period.
+(3) Random splits grouped by repeat-programme cluster (connected components of the twin-pair graph; unpaired
+discharges are their own group), 75% of groups train and 25% test, seeds 1-5, same learner and early stopping as the
+registered run: F - M per seed, descriptive.
