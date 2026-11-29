@@ -51,4 +51,7 @@ Power reference: the synthetic study (NOTES.md 2026-11-23).
 
 ## Changes after the first result
 
-(none yet)
+### Result (2026-11-29)
+
+Primary: G (F over M) +0.0114 (+0.0097 to +0.0130 over 20 splits): improves. Chronological split (secondary):
+-0.0067 (-0.0112 to -0.0018). Full output in NOTES.md 2026-11-29.
