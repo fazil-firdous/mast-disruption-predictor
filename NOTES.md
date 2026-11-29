@@ -2476,3 +2476,17 @@ early stopping on held-out training discharges; median 57,136 test decisions per
   when repeat clusters are held out together; into later campaigns the gain is not stable, and its loss into M8-M9
   is concentrated in the saddle-array inputs and in candidate discharges, while for recorded disruptions the
   diagnostics help in every step.
+
+## 2026-11-29 - Correction to the rolling-origin reading (outside check of the arithmetic)
+
+The entry above says the loss into M8-M9 "sits in the saddle inputs". That is not supported: removing the saddle
+columns raises F over M by about the same amount at every step (+0.0036 into M7, +0.0032 into M8, +0.0031 into M9),
+including the step into M7 where the saddle period is nearly absent, so the saddle columns cost a roughly constant
+offset, not the decline; F_ns falls from +0.0076 into M7 to -0.0004 into M8 just as F does; and the step into M9 has
+the saddle period in training and test alike. "Concentrated in candidates" also needs the weighting: candidates are
+about 85-90% of test decisions. Corrected summary: within seen campaigns, and under grouped splits, the diagnostics
+added next-100 ms risk information beyond machine-side inputs; into later campaigns the estimate was positive into M7
+and not into M8 or M9, with the saddle period, the campaign and the label mix changing together. The M8 estimate also
+depends on the fit protocol: the rolling step into M8 fits on M5-M6 and stops on M7 (-0.0036), the chronological
+refit fits on M5-M7 with random-discharge stopping (+0.0076 on M8). For recorded disruptions the estimate was
+positive at every step, for candidates only into M7; both strata are descriptive and need intervals and counts.
