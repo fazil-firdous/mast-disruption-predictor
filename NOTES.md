@@ -2419,3 +2419,33 @@ rounded to 1 us, S1 is 0.500 in every family without a sampling effect and 1.000
   1.000, C2 0.528 (0.513-0.542).
 - Counts: EAST 14,347 records (4,508 disrupted), DIII-D 8,608 (1,244), C-Mod 4,510 (975); S1 needs two slices before
   the cut (EAST 4,479 / 9,824 records).
+
+## 2026-11-29 - Literature: CNN locked-mode detection from density fluctuations (DIII-D)
+
+Clark et al., arXiv:2611.28266 (20 Nov 2026): a CNN on spectrograms of the radial interferometer-polarimeter's
+density-fluctuation signal, DIII-D, 121 discharges with 139 locked modes that rotated first (born-locked modes
+excluded); three manual labels (no warning; early warning for a slowing mode above 5 kHz; emergency warning below 5 kHz
+and locking within 100 ms); 10-fold cross-validation over chronologically contiguous discharges. The CNN recognised
+slowing modes but struggled to tell modes that go on to lock from near-misses; a second-stage filter detected 88.5% of
+locked modes at 83.7% precision. Relevance: (1) the near-miss problem is the same question as our matched comparisons,
+cases against outcome-discordant controls that look alike until the end; (2) "locking within 100 ms" is a label that
+uses future information, as ours do, so lead-band and time-to-event checks apply; (3) a non-magnetic locked-mode
+signal is a candidate input where saddle-coil data are unreliable, as in part of the MAST release.
+
+## 2026-11-29 - Landmark comparison on MAST lost discharges: diagnostics add over machine-side inputs on random splits, not on the later campaigns
+
+`scripts/landmark_mast.py`, protocol `docs/preregistration_landmark_mast.md` (d30419e; code 3e6e4d5; both before the
+run). Lost discharges only (recorded disruptions and candidates); current quench 10-100 ms ahead; same learner with
+early stopping on held-out training discharges; median 57,136 test decisions per split (17,322 positive).
+- **Primary (20 random splits):** diagnostics over machine-side inputs **G +0.0114 (+0.0097 to +0.0130 over
+  splits): improves**; recorded disruptions +0.0152 (+0.0112 to +0.0192), candidates +0.0107 (+0.0088 to +0.0126).
+- Ladder: programme over time +0.0211; solenoid over programme + time +0.0176; diagnostics over time alone +0.0500.
+  Pooled decision AUC C 0.857, P 0.894, M 0.919, F 0.937; Brier loss constant 0.212, C 0.138, P 0.116, M 0.099,
+  F 0.088. Elapsed time alone is strong here (0.857): among lost discharges the clock already locates the quench.
+- **Chronological split (secondary; M5-M7 train, M8-M9 test): diagnostics over machine-side G -0.0067 (-0.0112 to
+  -0.0018)**: the full model predicts worse than the machine-side model on the later campaigns, while solenoid over
+  programme + time still helps (+0.0187, +0.0155 to +0.0219) and diagnostics over time alone shrink to +0.0192.
+- Reading: on random splits, which mix campaigns, the diagnostics add next-100 ms risk information beyond what the
+  machine knows; trained on earlier campaigns, that addition does not carry over to M8-M9, whereas the machine-side
+  relation does. The same direction as the twin test's later-campaign holdout (advantage over common time support,
+  not at the 10 ms lead). One chronological split, so this is a single estimate, not a test of transfer in general.
