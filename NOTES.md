@@ -2449,3 +2449,30 @@ early stopping on held-out training discharges; median 57,136 test decisions per
   machine knows; trained on earlier campaigns, that addition does not carry over to M8-M9, whereas the machine-side
   relation does. The same direction as the twin test's later-campaign holdout (advantage over common time support,
   not at the 10 ms lead). One chronological split, so this is a single estimate, not a test of transfer in general.
+
+## 2026-11-29 - Landmark MAST, rolling origin: mixed signs across campaigns; the loss into M8-M9 sits in the saddle inputs and the candidate discharges; not near-repeat leakage
+
+`scripts/landmark_mast_rolling.py` (amendment 1, specified after the first result and before this was computed).
+- Campaigns (lost discharges): M5 815, M6 1,031, M7 1,452, M8 880, M9 498. The saddle period 24782-30473 covers 0% of
+  M5-M6, 3% of M7 and 100% of M8 and M9, so in the M8 and M9 steps the saddle period straddles training and test.
+- **Rolling origin (primary for campaign claims), F over M:** test M7 +0.0040 (+0.0021 to +0.0058); test M8 -0.0036
+  (-0.0071 to -0.0005); test M9 -0.0047 (-0.0096 to -0.0000). **F without the saddle columns over M:** M7 +0.0076
+  (+0.0058 to +0.0094); M8 -0.0004 (-0.0036 to +0.0023); M9 -0.0016 (-0.0058 to +0.0027).
+- **Reading by the fixed rules:** signs are mixed across steps (positive into M7, negative into M8 and M9), so by rule
+  (c) no general claim about later campaigns is made. The negative steps are exactly those where the saddle period
+  straddles training and test, and without the saddle columns the loss shrinks to an unresolved value near 0, the
+  pattern of rule (b); the saddle period and the campaigns M8-M9 coincide, so the corrected saddle inputs and anything
+  else specific to that period cannot be separated here.
+- **By label type:** for recorded disruptions the diagnostics help in every step (F over M +0.010, +0.012, +0.015;
+  chronological +0.025); for candidates they help into M7 (+0.003) and hurt into M8 and M9 (-0.006, -0.007;
+  chronological -0.011). The non-transfer is concentrated in the candidate discharges.
+- **Chronological split refitted:** F over M -0.0067 as registered; by test campaign M8 +0.0076, M9 -0.0284. All
+  models over-predict on the later campaigns (calibration intercepts -0.4 to -0.7, slopes 0.69-0.71 for M and F), and
+  the test positive share falls (0.290 against 0.309 in training; M9 0.265).
+- **Random splits grouped by repeat-programme cluster:** F over M +0.0069 to +0.0114 over five seeds, close to the
+  random-split +0.0114: withholding whole repeat clusters does not remove the within-campaign gain, so near-repeat
+  leakage (rule d) does not explain it.
+- Summary: within seen campaigns the diagnostics add next-100 ms risk information beyond machine-side inputs, also
+  when repeat clusters are held out together; into later campaigns the gain is not stable, and its loss into M8-M9
+  is concentrated in the saddle-array inputs and in candidate discharges, while for recorded disruptions the
+  diagnostics help in every step.
