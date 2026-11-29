@@ -2419,3 +2419,15 @@ rounded to 1 us, S1 is 0.500 in every family without a sampling effect and 1.000
   1.000, C2 0.528 (0.513-0.542).
 - Counts: EAST 14,347 records (4,508 disrupted), DIII-D 8,608 (1,244), C-Mod 4,510 (975); S1 needs two slices before
   the cut (EAST 4,479 / 9,824 records).
+
+## 2026-11-29 - Literature: CNN locked-mode detection from density fluctuations (DIII-D)
+
+Clark et al., arXiv:2611.28266 (20 Nov 2026): a CNN on spectrograms of the radial interferometer-polarimeter's
+density-fluctuation signal, DIII-D, 121 discharges with 139 locked modes that rotated first (born-locked modes
+excluded); three manual labels (no warning; early warning for a slowing mode above 5 kHz; emergency warning below 5 kHz
+and locking within 100 ms); 10-fold cross-validation over chronologically contiguous discharges. The CNN recognised
+slowing modes but struggled to tell modes that go on to lock from near-misses; a second-stage filter detected 88.5% of
+locked modes at 83.7% precision. Relevance: (1) the near-miss problem is the same question as our matched comparisons,
+cases against outcome-discordant controls that look alike until the end; (2) "locking within 100 ms" is a label that
+uses future information, as ours do, so lead-band and time-to-event checks apply; (3) a non-magnetic locked-mode
+signal is a candidate input where saddle-coil data are unreliable, as in part of the MAST release.
