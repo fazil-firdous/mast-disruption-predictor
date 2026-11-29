@@ -79,3 +79,8 @@ discharges per campaign, and each campaign's shot range against the saddle perio
 (3) Random splits grouped by repeat-programme cluster (connected components of the twin-pair graph; unpaired
 discharges are their own group), 75% of groups train and 25% test, seeds 1-5, same learner and early stopping as the
 registered run: F - M per seed, descriptive.
+
+Amendment 1 result (2026-11-29): rolling F over M +0.0040 (M7), -0.0036 (M8), -0.0047 (M9); F_ns over M +0.0076,
+-0.0004, -0.0016. Mixed signs: rule (c), no general campaign claim; the negative steps coincide with the saddle period
+straddling training and test and largely disappear without the saddle columns (rule (b) pattern, confounded with
+campaign). Grouped random splits +0.0069 to +0.0114: rule (d) not supported. Details in NOTES.md 2026-11-29.
