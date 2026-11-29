@@ -56,3 +56,21 @@ def test_rolling_helpers():
     lines, rows = [], []
     lr.describe("x", test, {"M": p * 0 + test["y"].mean(), "F": p}, 0.3, lines, rows)
     assert rows[0]["G_F_M"] > 0 and any("F over M" in l for l in lines)
+
+
+def test_checks_helpers():
+    from scripts import landmark_mast_checks as lc
+    rng = np.random.default_rng(0)
+    p = rng.uniform(0, 1, 2000)
+    y = (rng.uniform(0, 1, 2000) < p).astype(float)
+    rel, res, unc = lc.murphy(p, y)
+    assert rel < 0.01 and res > 0.03 and abs((rel - res + unc) - np.mean((p - y) ** 2)) < 0.01
+    t = np.linspace(0, 0.5, 501)
+    ref = np.clip(t / 0.1, 0, 1) * np.where(t > 0.4, np.clip(1 - (t - 0.4) / 0.1, 0, 1), 1)
+    onset, ok = lc.programme_onset(t, ref)
+    assert ok and 0.40 < onset < 0.41
+    pred = pd.DataFrame({"step": "to_M7", "fit": "M5", "stop": "M6", "shot_id": np.repeat(np.arange(40), 10),
+                         "y": y[:400], "kind": np.where(np.repeat(np.arange(40), 10) < 10, "recorded", "candidate"),
+                         "p_M": p[:400] * 0.5 + 0.25, "p_F": p[:400], "p_F_ns": p[:400]})
+    out = lc.prediction_checks(pred)
+    assert any("F_ns over F" in l for l in out) and any("recorded" in l for l in out)

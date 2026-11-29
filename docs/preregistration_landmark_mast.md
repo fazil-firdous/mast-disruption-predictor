@@ -99,3 +99,7 @@ label type: discharges, share recorded, share of detected current quenches at or
 without a usable programme. Reading, fixed now: candidate share at or after onset rising in M8-M9 above both M5-M7
 candidates and M8-M9 recorded -> more terminations in the candidate label; candidate distribution unchanged but the
 recorded share falling in M8-M9 -> logging practice; neither -> label type is not the explanation.
+Correction to amendment 2, same day, before anything was computed: as written, "after the programme first reaches
+90% of its peak" lets a programme still rising between 90% and 95% count as falling. The onset is instead the first
+time, after the programme first reaches 95% of its peak, at which it falls below 95% of its peak (found by the unit
+test on a synthetic programme).

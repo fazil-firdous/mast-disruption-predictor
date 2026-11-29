@@ -124,13 +124,15 @@ def run():
     lines = ["Landmark MAST, amendment 1 (after the first result): rolling origin by campaign (primary for campaign "
              "claims), diagnostics, grouped random splits. F_ns = F without the saddle-array columns.", ""]
     lines += campaign_table(frame, shots) + [""]
-    rows = []
+    rows, saved = [], []
     lines.append("ROLLING ORIGIN (fit on the earlier campaigns, early stopping on the last training campaign, test once):")
     for fit_c, val_c, test_c in STEPS:
         fit_rows = frame[frame["campaign"].isin(fit_c)]
         val_rows = frame[frame["campaign"] == val_c]
         test = frame[frame["campaign"] == test_c].reset_index(drop=True)
         preds = {name: fit_val_predict(fit_rows, val_rows, test, c) for name, c in cols.items()}
+        saved.append(test[["shot_id", "y", "kind", "campaign"]].assign(step=f"to_{test_c}", fit="+".join(fit_c),
+                                                                       stop=val_c, **{f"p_{k}": v for k, v in preds.items()}))
         base = float(pd.concat([fit_rows, val_rows])["y"].mean())
         describe(f"fit {'+'.join(fit_c)}, validate {val_c}, test {test_c}", test, preds, base, lines, rows)
         print(f"step to {test_c} done", flush=True)
@@ -141,6 +143,14 @@ def run():
     preds = {name: lm.fit_predict(train, test, [c for c in cols[name] if c in train and train[c].notna().any()])[0]
              for name in ("M", "F", "F_ns")}
     describe("M5-M7 to M8-M9", test, preds, float(train["y"].mean()), lines, rows)
+    saved.append(test[["shot_id", "y", "kind", "campaign"]].assign(step="chronological", fit="M5+M6+M7 (train part)",
+                                                                   stop="10% random training discharges",
+                                                                   **{f"p_{k}": v for k, v in preds.items()}))
+    folder = os.path.join(config.RESULTS_DIR, "landmark_mast")
+    os.makedirs(folder, exist_ok=True)
+    pd.concat(saved, ignore_index=True).to_parquet(os.path.join(folder, "rolling_predictions.parquet"), index=False)
+    if "--predictions-only" in sys.argv:
+        return "\n".join(lines), pd.DataFrame(rows)
     lines += ["", "RANDOM SPLITS GROUPED BY REPEAT-PROGRAMME CLUSTER (75% of groups train, 25% test; descriptive):"]
     groups = twin_groups(frame["shot_id"].unique())
     gid = frame["shot_id"].map(groups)
