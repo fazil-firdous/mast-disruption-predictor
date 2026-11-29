@@ -40,3 +40,19 @@ def test_split_and_summary():
     chrono = lm.one_split(frame, frame["split_temporal"], cols)
     out = lm.summary(rows, chrono)
     assert "PRIMARY: diagnostics over machine-side" in out and "Chronological split" in out
+
+
+def test_rolling_helpers():
+    from scripts import landmark_mast_rolling as lr
+    frame, _ = lm.landmark_frame(fake_windows())
+    frame["campaign"] = np.where(frame["shot_id"] < 1040, "M5", np.where(frame["shot_id"] < 1080, "M6", "M7"))
+    cols = ["t_since_start", "ref_mean", "sig"]
+    p = lr.fit_val_predict(frame[frame["campaign"] == "M5"], frame[frame["campaign"] == "M6"],
+                           frame[frame["campaign"] == "M7"].reset_index(drop=True), cols)
+    test = frame[frame["campaign"] == "M7"].reset_index(drop=True)
+    assert len(p) == len(test)
+    a, b = lr.calibration(p, test["y"].to_numpy())
+    assert np.isfinite(a) and np.isfinite(b)
+    lines, rows = [], []
+    lr.describe("x", test, {"M": p * 0 + test["y"].mean(), "F": p}, 0.3, lines, rows)
+    assert rows[0]["G_F_M"] > 0 and any("F over M" in l for l in lines)
