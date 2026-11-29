@@ -84,3 +84,18 @@ Amendment 1 result (2026-11-29): rolling F over M +0.0040 (M7), -0.0036 (M8), -0
 -0.0004, -0.0016. Mixed signs: rule (c), no general campaign claim; the negative steps coincide with the saddle period
 straddling training and test and largely disappear without the saddle columns (rule (b) pattern, confounded with
 campaign). Grouped random splits +0.0069 to +0.0114: rule (d) not supported. Details in NOTES.md 2026-11-29.
+
+### Amendment 2 (2026-11-29, after amendment 1's result; specified before computing; descriptive, no new model)
+
+The rolling and chronological fits are rerun with their decision-level predictions saved (same code, data and seeds;
+deterministic), and from the saved predictions (`scripts/landmark_mast_checks.py`): (1) paired record bootstrap of
+F_ns - F per rolling step (1,000 resamples); (2) Murphy decomposition of the Brier loss (reliability, resolution,
+uncertainty; ten equal-count bins of the prediction) per arm on the chronological split and per rolling step;
+(3) recorded and candidate counts (discharges, decisions) by campaign, and F - M with a record-bootstrap interval for
+each stratum at each step; (4) the training and stopping blocks of each fit, stated. Label table (no model): for every
+lost discharge, from the programmed current only: peak = maximum of |programmed current|; ramp-down onset = first time
+after the programme first reaches 90% of its peak at which it falls below 95% of its peak; tabulated by campaign and
+label type: discharges, share recorded, share of detected current quenches at or after the ramp-down onset, share
+without a usable programme. Reading, fixed now: candidate share at or after onset rising in M8-M9 above both M5-M7
+candidates and M8-M9 recorded -> more terminations in the candidate label; candidate distribution unchanged but the
+recorded share falling in M8-M9 -> logging practice; neither -> label type is not the explanation.
