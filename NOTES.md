@@ -2490,3 +2490,25 @@ and not into M8 or M9, with the saddle period, the campaign and the label mix ch
 depends on the fit protocol: the rolling step into M8 fits on M5-M6 and stops on M7 (-0.0036), the chronological
 refit fits on M5-M7 with random-discharge stopping (+0.0076 on M8). For recorded disruptions the estimate was
 positive at every step, for candidates only into M7; both strata are descriptive and need intervals and counts.
+
+## 2026-11-30 - Landmark MAST checks: the loss into later campaigns is calibration, not ranking
+
+`scripts/landmark_mast_checks.py` (amendment 2; descriptive; predictions saved by a deterministic rerun).
+- **F_ns over F** (record bootstrap): +0.0036 (+0.0027 to +0.0045) into M7, +0.0032 (+0.0017 to +0.0047) into M8,
+  +0.0032 (+0.0014 to +0.0050) into M9, +0.0061 on the chronological split. The saddle columns cost a roughly
+  constant amount at every step, including into M7.
+- **Murphy decomposition (Brier = reliability - resolution + uncertainty):** F has the higher resolution than M at
+  every step (into M7 0.0950 vs 0.0880; M8 0.0916 vs 0.0898; M9 0.0881 vs 0.0856; chronological 0.0885 vs 0.0875),
+  i.e. it ranks better, but a worse reliability (M7 0.0104 vs 0.0078; M8 0.0104 vs 0.0043; M9 0.0126 vs 0.0055;
+  chronological 0.0131 vs 0.0057). The negative gains into M8 and M9 come from calibration, not from ranking.
+- **Strata with intervals:** recorded disruptions (11-14% of test decisions): F over M +0.0102 (+0.0049 to +0.0157),
+  +0.0125 (+0.0022 to +0.0227), +0.0148 (+0.0049 to +0.0253), chronological +0.0246 (+0.0127 to +0.0351).
+  Candidates (86-89%): +0.0029 (+0.0010 to +0.0050), -0.0062 (-0.0099 to -0.0028), -0.0071 (-0.0116 to -0.0016),
+  chronological -0.0112 (-0.0163 to -0.0059).
+- **Label table (programmed current only):** the share of detected quenches at or after the programmed ramp-down
+  onset is small in every campaign and label (candidates 0.1-1.8%, recorded 0-4.3%; M8-M9 candidates 0.1% and
+  0.5%); the recorded share is 14.7, 22.6, 17.7, 14.9, 13.9% in M5-M9. By the fixed reading: candidate terminations do
+  not rise in M8-M9 and the recorded share does not clearly fall, so neither label explanation is supported.
+- Reading: within seen campaigns the diagnostics add risk information; into M8-M9 the full model still ranks better
+  than the machine-side model but its probabilities are less well calibrated, which turns the Brier gain negative,
+  mostly through candidate discharges. Not tested: whether recalibrating on part of a new campaign restores the gain.
