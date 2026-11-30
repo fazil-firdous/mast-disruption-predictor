@@ -103,3 +103,8 @@ Correction to amendment 2, same day, before anything was computed: as written, "
 90% of its peak" lets a programme still rising between 90% and 95% count as falling. The onset is instead the first
 time, after the programme first reaches 95% of its peak, at which it falls below 95% of its peak (found by the unit
 test on a synthetic programme).
+
+Amendment 2 result (2026-11-30): F_ns over F positive at every step (about +0.003); F has higher resolution and worse
+reliability than M at every step, so the negative transport gains are calibration, not ranking; recorded stratum
+positive and candidate stratum negative into M8-M9 with intervals; label table supports neither label explanation.
+Details in NOTES.md 2026-11-30.
