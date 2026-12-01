@@ -108,3 +108,16 @@ Amendment 2 result (2026-11-30): F_ns over F positive at every step (about +0.00
 reliability than M at every step, so the negative transport gains are calibration, not ranking; recorded stratum
 positive and candidate stratum negative into M8-M9 with intervals; label table supports neither label explanation.
 Details in NOTES.md 2026-11-30.
+
+### Amendment 3 (2026-12-01; specified before computing): is the later-campaign loss recoverable by recalibration?
+
+Same rolling steps, arms M and F, same fits (deterministic rerun), with the stopping-block predictions kept.
+Recalibration: a two-parameter logistic map p -> sigmoid(a + b logit p), fitted per arm.
+- (A) No new-campaign data: the map is fitted on the stopping block and applied to the test campaign.
+- (B) Early data of the new campaign: the first 20% of the test campaign's discharges by shot number fit the map;
+  every comparison is then made on the remaining 80% (uncalibrated arms reported on the same 80% for reference).
+Reported per step: F over M before and after (A) and (B), with 1,000-resample record-bootstrap intervals, and the
+Murphy terms after recalibration. Reading, fixed now: if after (B) F over M is positive with its interval above 0 in
+both M8 and M9, the later-campaign loss is recoverable with recalibration on early discharges of the new campaign; if
+after (A), recoverable without new-campaign data; otherwise recoverability is not shown. A recalibration is monotone
+and leaves ranking unchanged, so any recovery is a calibration effect by construction.
