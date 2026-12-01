@@ -74,3 +74,33 @@ def test_checks_helpers():
                          "p_M": p[:400] * 0.5 + 0.25, "p_F": p[:400], "p_F_ns": p[:400]})
     out = lc.prediction_checks(pred)
     assert any("F_ns over F" in l for l in out) and any("recorded" in l for l in out)
+
+
+def test_recalibration_helpers():
+    from scripts import landmark_mast_recal as rc
+    rng = np.random.default_rng(1)
+    p = rng.uniform(0.05, 0.95, 3000)
+    y = (rng.uniform(0, 1, 3000) < p).astype(int)
+    over = np.clip(p * 1.6, 0, 0.99)  # an over-confident version
+    fixed = rc.recalibrator(over, y)(over)
+    assert np.mean((fixed - y) ** 2) < np.mean((over - y) ** 2)
+    test = pd.DataFrame({"shot_id": np.repeat(np.arange(100), 30), "y": y[:3000]})
+    early = rc.early_mask(test)
+    assert early.sum() == 20 * 30 and test.loc[early, "shot_id"].max() < test.loc[~early, "shot_id"].min()
+    out, gains = rc.step_lines(test, y[:3000], {"M": (over, over), "F": (p, p)})
+    assert set(gains) == {"raw, all", "A, all", "raw, 80%", "B, 80%"} and len(out) == 4
+
+
+def test_horizon_helpers():
+    from scripts import landmark_mast_horizon as hz
+    win = fake_windows(40)
+    f = hz.band_frame(win, 50, 100)
+    to_go = f["t_quench"] - f["t_end"]
+    assert (to_go > 0.05).all() and ((f["y"] == 1) == (to_go <= 0.1 + 1e-9)).all()
+    arms = hz.arm_columns(["t_since_start", "ref_mean", "prad_mean", "lm_mean", "ne_last"], ["t_since_start", "ref_mean"])
+    assert arms["M+radiation"] == ["t_since_start", "ref_mean", "prad_mean"]
+    assert "lm_mean" in arms["M+magnetics"] and "ne_last" in arms["M+density"]
+    groups = {s: s // 2 for s in range(20)}
+    split = hz.grouped_split(list(range(20)), groups, 1)
+    for s in range(0, 20, 2):
+        assert split[s] == split[s + 1]
