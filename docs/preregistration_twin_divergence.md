@@ -328,3 +328,9 @@ statistic of the map was seen.
   with the saved primary output; equality shows that amendments 7-10 did not change the primary decision path.
 - **Paper.** The data statement gives the order with commits: balance table seen, amendments 7-11 written, then
   the map.
+
+Bug fix to amendment 11 (2026-12-07, before any statistic of the map was seen): the reproduction check hashed rounded
+floating-point values, which can differ in the last bit without any change in a decision. It now hashes only the
+categorical decision columns (departure leads on the 10 ms grid, signs, far flag, sign-test flag) and compares the
+placebo skewness with a stated tolerance of 1e-6; the seed (42) is the same. The MAST stage of the server run started
+at commit 76377fc (amendment 9 code), so the check is informative.
