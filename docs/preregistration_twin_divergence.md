@@ -345,3 +345,9 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   not checked before the run. Consequence, fixed now: on MAST the check for shot-order drift rests on the placebo
   alone, and the paper says so. Reported as a post-hoc synthetic fact (labelled): how often the placebo alone flagged
   the drifting signal in families D, PD and L.
+- **Post-hoc checks after the primary map was seen** (`scripts/twin_posthoc.py`; labelled, change no class, outside
+  every stamp): (1) the flow from 3,211 triplets to the 3,165 analysed, with the reason each one drops out; (2) the
+  size of the null: per signal and lead, the smallest median cluster difference the primary test could detect
+  (critical |T| x 1.4826 median|d_c| / sqrt(n) on the placebo cluster values); (3) for the plasma current, the map of
+  the tracking error (measured minus programmed current) and the plasma-current map on triplets whose programmed
+  current matches within 1% for both L - K1 and K1 - K2. Reported as exploratory, after the confirmatory results.
