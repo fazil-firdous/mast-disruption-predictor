@@ -281,3 +281,27 @@ run was started and stopped during its synthetic stage, before any MAST statisti
   L - K1 against +0.06 for K1 - K2; 2,973 and 2,938 pairs). Beam power is an unmatched input. A departure of pnbi is
   therefore reported as "departure in an unmatched input with a pre-existing imbalance" and is not interpreted as a
   departure attributable to the loss, whatever its checks; the other balance results are reported as found.
+
+### Amendment 10 (2026-12-07, after a tenth outside review; before any statistic of the map was seen)
+
+- **Beam-matched secondary.** Triplets whose beam power (20 ms window means on the triplet's common bins up to L's
+  loss) differs by an RMS of at most 10% of the larger peak between L and K1 and between K1 and K2, the rule used
+  for the programmed current; two shots without beam power count as matched. Reported: triplets and clusters, the
+  standardised differences of beam power for L - K1 and K1 - K2 after the restriction, the placebo rate, and the
+  map. It enters the robustness rule as a third secondary: robust = supported (amendment 9) in the cell-matched,
+  gap-matched and beam-matched maps; not robust = not supported in at least one with enough clusters; otherwise
+  robustness not evaluable. The primary map and the beam-matched map answer different questions (beam power can be
+  part of the path to the loss); neither is called the true one.
+- **Label for unmatched inputs, by a fixed rule.** Unmatched inputs among the map's signals: beam power (pnbi) and
+  solenoid current (sol). An unmatched input whose L - K1 standardised difference exceeds 0.10 in absolute value
+  carries the label "unmatched input imbalanced over the whole common time"; its departure is not interpreted as
+  attributable to the loss. The K1 - K2 value is reported beside it. The rule reads the balance table, so it applies
+  to sol only if sol meets it. Wording replaces "pre-existing imbalance" of amendment 9.
+- **Standardised difference, defined.** Mean of the paired differences of per-shot means over the pooled standard
+  deviation of the per-shot means of both shots, with a 95% interval from 400 resamples of programme clusters. The
+  balance table reports every variable it has: toroidal field and P2, P4, P5 coil currents, requested density and
+  height, gas valve requests, beam power and solenoid current.
+- **Run stamp.** The stamp adds whether the working tree was clean and the SHA-256 of the analysis scripts; the
+  data statement shows that the loaded commit is at or after this amendment's code.
+- **Paper wording.** "Matched on the programmed plasma current" replaces "the kept repeat of the same programme" and
+  "programme-matched map" in the title, introduction and contributions.
