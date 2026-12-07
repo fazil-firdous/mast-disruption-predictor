@@ -358,4 +358,8 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   programmed current matches within 1% for both pairs, as effect sizes with cluster-bootstrap intervals and cluster
   counts; (5) the effect size of each interpreted departure at its primary lead in the primary, gap-matched,
   beam-matched and near/far gap sets, to read a secondary's "no" as a smaller effect or as less power.
+- **Bias of the first detectable departure, wording.** The MAST output header says "late by 20-40 ms in the
+  validation"; that described the validation families only. The bias grid (amendment 1, 720 runs, 0 detected more than
+  10 ms early) gives 10 ms late for a step and 10-115 ms (median by condition) for a linear ramp, later for slower and
+  smaller ramps; the paper reports the grid. No decision depends on this wording.
 - **Figure 1** (`scripts/twin_figure.py`) draws the saved tables only; it computes no statistic.

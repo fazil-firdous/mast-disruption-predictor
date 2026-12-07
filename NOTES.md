@@ -2580,3 +2580,63 @@ discharges; S2 missing (no reconstruction yet) in 3.9% of decisions; 33 equilibr
 - So the horizon map's equilibrium result is not shown to come from when reconstructions exist. Values can still carry
   staleness that S does not capture exactly (S2 is its direct measure and is in S). Within seen campaigns only; not a
   real-time claim (reconstructions are offline, held from each slice + 5 ms).
+
+## 2026-12-07 - Twin divergence map on MAST: no departure is robust; the placebo never departs
+
+`scripts/twin_divergence.py` (protocol `docs/preregistration_twin_divergence.md`, amendments 1-11, frozen before the
+run). Run started 2026-12-07 13:42 UTC at commit 76377fc (clean tree, script hashes in mast.txt); seed 42; 2,000
+whole-cluster sign flips; bootstrap 400. Reproduction check (amendment 11): categorical decision columns identical
+(85572acdaa9198a3), placebo skewness within 1e-6. Output hashes in robustness.txt.
+
+- **Population:** 3,211 triplets (look-back 30 shots); 3,165 with shared windows form the map, in 933 programme
+  clusters. Loss time 0.332 s (0.281 to 0.374). Shot gaps L-K1 2 (1-6), K1-K2 2 (1-5).
+- **Placebo first:** at the case critical value the placebo departed in 0 of 19 signals (95% 0.00-0.18) and 0 of 540
+  evaluable cells, in the primary, cell-matched, gap-matched and beam-matched maps alike.
+- **Primary map** (critical |T| 3.30): interpreted first detectable departures in ip_abs 160 ms (L above K1;
+  bootstrap 0-230), prad 10 ms (0-40; low power, skewed) and lm 10 ms (0-30; low power, skewed). No departure in the
+  other 16. Of these 16, 9 carry the low-power label (absence uninformative) and ref has zero scale at every cell
+  (the matching check holds by construction), so the informative nulls are neutrons, pnbi, mirnov, sol, mir_lf and
+  kappa. The two 10 ms departures sit at the last grid cell and are most simply the event itself.
+- **Robustness (amendments 8-10):** ip_abs: cell-matched yes, gap-matched no, beam-matched no -> not robust. prad:
+  yes, yes, no -> not robust to beam matching. lm: yes, no, no -> not robust. No secondary was below 30 clusters
+  (minimum 210). Beam-matched set: 579 triplets, 277 clusters; beam standardised difference +0.016 (case) vs +0.044
+  (placebo), so the imbalance (+0.316 vs +0.059 in all triplets) is removed; nothing departs there.
+- **Gap split (descriptive):** ip_abs departs only where at least one gap exceeds 2 shots (2,189 triplets; 130 ms,
+  10-150), not in the near group (976 triplets); prad 10 ms only in the near group. The plasma-current difference is
+  therefore consistent with condition drift over longer gaps, not shown to be a precursor.
+- **Programme match per cell (amendment 7):** triplets above 0.10 mismatch, case 0.2-2.3% and placebo 0.2-3.4% across
+  leads; medians 0.000.
+- **Window 15 / 30 / 60 shots (not confirmatory):** consistent for every signal by the amendment 7 rule (ip_abs 50,
+  160, 160 ms; prad and lm 10 ms at all three; 859, 933, 976 clusters). Window 30 reproduces the primary triplets.
+- **Further checks:** block flips give the same three departures; per campaign only M6 (mirnov, mir_lf, mir_tm) and
+  M7 (mirnov) show departures, nothing in M5, M8, M9; EFIT both-reconstructed: q95 10 ms (-).
+- **Deviations:** the far-lead family was not evaluable on MAST (0 triplets); drift is checked by the placebo alone
+  (protocol, deviations section). Results template changes after the map was seen are recorded there too.
+- **Bias of the first detectable departure (bias grid, descriptive, 720 runs):** 0 of 720 detected runs were more
+  than 10 ms early. A step is found 10 ms late at every onset and amplitude. A linear ramp is found 10-30 ms late at
+  onset 60 ms, 20-60 ms late at 120 ms and 30-115 ms late at 240 ms (median), later for smaller amplitude. The
+  output header's "late by 20-40 ms" described the validation families only; the paper uses the grid.
+- **Reading:** on MAST, matched on the programmed plasma current, no signal departs robustly from earlier kept
+  repeats before the loss; the method's calibration held (placebo 0/19 in every map). Post-hoc sizes of the null and
+  the plasma-current checks follow (`scripts/twin_posthoc.py`, labelled).
+
+## 2026-12-07 - Equilibrium vs schedule, sensitivity (amendment 1): holds within seen campaigns, transfers forward only at 50-100 ms
+
+`scripts/landmark_mast_eq_sensitivity.py`, `docs/preregistration_equilibrium_schedule.md` amendment 1 (specified after
+the primary result, before computing; descriptive). Brier gain with 95% intervals (1,000 resamples; grouped splits:
+programme clusters; rolling: discharges).
+
+| M+S+E over M+S | 10-50 ms | 50-100 ms | 100-200 ms | 200-400 ms |
+|---|---|---|---|---|
+| grouped, seeds 1-5 | +0.0043 to +0.0057, all intervals > 0 | +0.0044 to +0.0065, all > 0 | +0.0081 to +0.0110, all > 0 | +0.0017 to +0.0047; 3 of 5 intervals > 0 |
+| share of reference Brier | 6.3-8.1% | 4.7-6.9% | 6.0-7.6% | 3.6-11.6% |
+| rolling to M7 / M8 / M9 | +0.0027* / +0.0017* / +0.0016 | +0.0054* / +0.0032* / +0.0065* | -0.0054* / +0.0014 / -0.0080* | -0.0007 / -0.0010 / +0.0024 |
+
+\* interval excludes 0. Schedule over machine (M+S over M): near zero in grouped splits; negative in most rolling steps.
+Murphy decomposition (grouped, pooled): the gain is resolution (e.g. 100-200 ms: 0.1073 -> 0.1170) with reliability
+unchanged (below 0.0001).
+
+- **Reading by the fixed rule:** within seen campaigns the equilibrium values add beyond machine and schedule in every
+  band, with intervals at 10-200 ms and in 3 of 5 seeds at 200-400 ms. Forward in time they add at 50-100 ms in all
+  three rolling steps; at 10-50 ms in two of three; at 100-200 ms they are worse in two of three steps; at 200-400 ms
+  not resolved. So the primary result is a within-campaign statement except at 50-100 ms.
