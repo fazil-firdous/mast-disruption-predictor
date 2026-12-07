@@ -203,8 +203,9 @@ def sign_agrees(dc_row, sign):
     return binomtest(k, len(x)).pvalue < 0.05 and np.sign(k / len(x) - 0.5) == sign
 
 
-def verdicts(res, names, leads=MAIN_LEADS):
+def verdicts(res, names, leads=MAIN_LEADS, imbalanced=None):
     """Per signal: departure lead, sign, far flag, placebo departure, skew check, and the protocol's verdict."""
+    imbalanced = imbalanced_inputs() if imbalanced is None else imbalanced
     rows = []
     for i, name in enumerate(names):
         dep, sign = res[("main", "case")]["departure"][i]
@@ -226,7 +227,7 @@ def verdicts(res, names, leads=MAIN_LEADS):
             verdict = "departure not attributable to the loss (skewed signal; sign test does not agree)"
         else:
             verdict = f"first detectable departure {dep:.0f} ms"
-        verdict = unmatched_input(name, verdict)
+        verdict = unmatched_input(name, verdict, imbalanced)
         boot = res[("main", "case")].get("boot")
         lo = hi = np.nan
         if boot is not None and np.isfinite(dep):
@@ -239,13 +240,30 @@ def verdicts(res, names, leads=MAIN_LEADS):
     return pd.DataFrame(rows)
 
 
-UNMATCHED_IMBALANCED = ("pnbi",)  # amendment 9: beam power, unmatched, higher in L than in K1 before the loss
+UNMATCHED_INPUTS = {"pnbi": "beam power (window means)", "sol": "solenoid current (window means)"}
+SMD_LIMIT = 0.10  # amendment 10: |L - K1 standardised difference| above this -> label
 
 
-def unmatched_input(name, verdict):
-    """Amendment 9: an interpreted departure of an unmatched input with a pre-existing imbalance is not interpreted."""
-    if name in UNMATCHED_IMBALANCED and verdict.startswith("first detectable"):
-        return f"departure in an unmatched input with a pre-existing imbalance ({verdict.split(' ', 3)[-1]})"
+def imbalanced_inputs(path=None):
+    """Amendment 10: the unmatched inputs whose L - K1 standardised difference exceeds SMD_LIMIT, from the balance
+    table (scripts/twin_balance.py). Without the table, beam power only (the amendment 9 finding)."""
+    path = path or os.path.join(config.RESULTS_DIR, "twin_divergence", "balance.csv")
+    if not os.path.exists(path):
+        return {"pnbi"}
+    b = pd.read_csv(path)
+    out = set()
+    for sig, label in UNMATCHED_INPUTS.items():
+        row = b[(b["variable"] == label) & (b["arm"] == "case L-K1")]
+        if len(row) and abs(float(row["std_diff"].iloc[0])) > SMD_LIMIT:
+            out.add(sig)
+    return out
+
+
+def unmatched_input(name, verdict, imbalanced=None):
+    """Amendments 9-10: an interpreted departure of an imbalanced unmatched input is not interpreted."""
+    imbalanced = imbalanced_inputs() if imbalanced is None else imbalanced
+    if name in imbalanced and verdict.startswith("first detectable"):
+        return f"unmatched input imbalanced over the whole common time ({verdict.split(' ', 3)[-1]})"
     return verdict
 
 
@@ -598,13 +616,24 @@ def run_stamp():
     """Amendment 9: start time (UTC) and code commit of the MAST run, printed at once and kept in the output."""
     import datetime
     import subprocess
-    try:
-        commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
-                                cwd=os.path.dirname(os.path.abspath(__file__))).stdout.strip() or "unknown"
-    except OSError:
-        commit = "unknown"
+    import hashlib
+    here = os.path.dirname(os.path.abspath(__file__))
+
+    def git(*args):
+        try:
+            return subprocess.run(["git", *args], capture_output=True, text=True, cwd=here).stdout.strip()
+        except OSError:
+            return None
+
+    commit = git("rev-parse", "HEAD") or "unknown"
+    status = git("status", "--porcelain", "--untracked-files=no")
+    clean = "unknown" if status is None else ("clean" if status == "" else "NOT clean")
+    hashes = []
+    for name in ("twin_divergence.py", "twin_differences.py", "twin_check.py", "saddle_correction.py"):
+        with open(os.path.join(here, name), "rb") as f:
+            hashes.append(f"{name} {hashlib.sha256(f.read()).hexdigest()[:16]}")
     line = (f"MAST run started {datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')} at "
-            f"commit {commit}")
+            f"commit {commit} (working tree {clean}); scripts sha256: " + ", ".join(hashes))
     print(line, flush=True)
     return line
 

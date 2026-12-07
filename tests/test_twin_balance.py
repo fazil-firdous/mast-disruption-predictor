@@ -34,3 +34,11 @@ def test_beam_rows():
     w = pd.DataFrame({"shot_id": [3, 3, 2, 1], "t_end": [0.1, 0.5, 0.1, 0.1], "pnbi_mean": [2.0, 9.0, 1.0, 1.0]})
     rows = tb.beam_rows(trip, w, {3: 0.3})
     assert rows[0]["ma"] == 2.0 and rows[0]["mb"] == 1.0 and rows[1]["mb"] == 1.0
+
+
+def test_smd_and_interval():
+    ma, mb = np.array([2.0, 3.0, 4.0, 5.0]), np.array([1.0, 2.0, 3.0, 4.0])
+    assert np.isclose(tb.smd(ma, mb), 1.0 / np.std(np.concatenate([ma, mb])))
+    lo, hi = tb.smd_interval(ma, mb, np.array([0, 0, 1, 1]), n_boot=50)
+    assert lo <= tb.smd(ma, mb) <= hi
+    assert np.isnan(tb.smd_interval(ma, mb, np.zeros(4))[0])

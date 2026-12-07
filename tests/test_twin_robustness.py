@@ -41,3 +41,19 @@ def test_placebo_rate_and_gaps():
     assert k == 1 and "1 of 19" in line and "3 of" in line
     kept = pd.DataFrame({"shot_id": [10, 20], "k1": [9, 15], "k2": [8, 14]})
     assert list(tr.gap_groups(kept)) == [True, False]
+
+
+def test_beam_matching_rules():
+    assert tr.rms_mismatch(None)[0] != tr.rms_mismatch(None)[0]  # NaN
+    assert tr.rms_mismatch((None, np.array([np.nan, np.nan]), np.array([0.0, 0.0]))) == (0.0, 0.0)
+    good = (None, np.array([0.05, 0.05]), np.array([0.0, 0.1]))
+    bad = (None, np.array([0.3, 0.3]), np.array([0.0, 0.0]))
+    assert list(tr.beam_matched([good, bad, None])) == [0]
+
+
+def test_classify_with_missing_secondary():
+    primary = pd.DataFrame({"signal": ["a", "b"], "departure_ms": [50.0, 30.0], "sign": [1, -1],
+                            "interpreted": [True, False]})
+    yes = (_tab([40.0, np.nan], [1, 0]), _res(100, case_t=4.0))
+    out = tr.classify(primary, {"c": yes, "g": yes, "b": None})
+    assert list(out["robustness"]) == ["robustness not evaluable"] and out["b"].iloc[0] == "not evaluable"

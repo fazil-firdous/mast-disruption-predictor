@@ -1,4 +1,4 @@
-"""Twin divergence, amendments 8-9 (docs/preregistration_twin_divergence.md): run after the primary map
+"""Twin divergence, amendments 8-10 (docs/preregistration_twin_divergence.md): run after the primary map
 (scripts/twin_divergence.py), it classifies each interpreted departure as robust or not from the cell-matched and
 gap-matched maps, reports the placebo's false-departure rate for every map first, the gap split, and the SHA-256 of
 the output files.
@@ -56,7 +56,9 @@ def classify(primary, secondaries):
     """primary: departures table; secondaries: {label: (table, res)} -> one row per interpreted signal."""
     rows = []
     for r in primary[primary["interpreted"]].itertuples():
-        got = {lab: departs_with(t, res, r.signal, r.sign, r.departure_ms) for lab, (t, res) in secondaries.items()}
+        got = {lab: (("not evaluable", np.nan) if v is None else departs_with(v[0], v[1], r.signal, r.sign,
+                                                                               r.departure_ms))
+               for lab, v in secondaries.items()}
         found = {lab: v[0] for lab, v in got.items()}
         own = {f"{lab} own lead": v[1] for lab, v in got.items()}
         vals = set(found.values())
@@ -66,6 +68,32 @@ def classify(primary, secondaries):
         rows.append({"signal": r.signal, "departure_ms": r.departure_ms, "sign": r.sign, **found, **own,
                      "robustness": verdict})
     return pd.DataFrame(rows)
+
+
+BEAM_LIMIT = 0.10  # amendment 10: the programmed-current rule applied to beam power
+
+
+def rms_mismatch(m):
+    """(case, placebo) RMS of the per-bin relative mismatch over the common bins; two shots without beam (peak zero)
+    count as matched (0)."""
+    if m is None:
+        return np.nan, np.nan
+    _, c, k = m
+
+    def r(x):
+        x = np.asarray(x, dtype=float)
+        return 0.0 if not np.isfinite(x).any() else float(np.sqrt(np.nanmean(x ** 2)))
+    return r(c), r(k)
+
+
+def beam_matched(mism):
+    """Indices of triplets whose beam power matches within BEAM_LIMIT for both L - K1 and K1 - K2."""
+    out = []
+    for j, m in enumerate(mism):
+        c, k = rms_mismatch(m)
+        if np.isfinite(c) and np.isfinite(k) and c <= BEAM_LIMIT and k <= BEAM_LIMIT:
+            out.append(j)
+    return np.array(out, dtype=int)
 
 
 def gap_groups(kept):
@@ -93,7 +121,7 @@ def main():
     collected, kept, _, t_loss = tv.mast_inputs()
     names = list(td.SIGNALS)
     cluster = tv.clusters(kept)
-    lines = ["Twin divergence, amendment 8: robustness of interpreted departures, placebo rates per map, gap split.", ""]
+    lines = ["Twin divergence, amendments 8-10: robustness of interpreted departures, placebo rates per map, gap split.", ""]
     res_p = tv.analyse(collected, cluster, len(names), n_boot=0)
     lines.append("PRIMARY " + placebo_rate(res_p, names)[0])
     # gap-matched (amendment 3)
@@ -121,15 +149,39 @@ def main():
     res_c = tv.analyse(collected, cluster, len(names), n_boot=0, mask=mask)
     tab_c = tv.verdicts(res_c, names)
     lines.append("CELL-MATCHED " + placebo_rate(res_c, names)[0])
+    # beam-matched (amendment 10)
+    from scripts import twin_balance as tb
+    by_nbi = td.by_shot(windows[windows["shot_id"].isin(members)][["shot_id", "t_end", "pnbi_mean"]],
+                        signals=["pnbi"])
+    nbi = [tm.ref_mismatch(by_nbi, row, float(t_loss[row.shot_id]), v3_runs.flat_top_start(load(row.shot_id)))
+           for row, *_ in collected]
+    ib = beam_matched(nbi)
+    secondaries = {"cell-matched": (tab_c, res_c), "gap-matched": (tab_g, res_g)}
+    if len(ib) >= 60:
+        sub = kept.iloc[ib]
+        res_b = tv.analyse([collected[i] for i in ib], tv.clusters(sub), len(names), n_boot=0)
+        secondaries["beam-matched"] = (tv.verdicts(res_b, names), res_b)
+        w = windows[windows["shot_id"].isin(set(sub["shot_id"]) | set(sub["k1"]) | set(sub["k2"]))]
+        bal = tb.summarise(tb.beam_rows(sub, w[["shot_id", "t_end", "pnbi_mean"]], t_loss))
+        smds = ", ".join(f"{r.arm} {r.std_diff:+.3f}" for r in bal.itertuples())
+        lines.append(f"BEAM-MATCHED ({len(ib):,} triplets, {tv.clusters(sub).max() + 1:,} clusters; beam power "
+                     f"std. difference after restriction: {smds}) " + placebo_rate(res_b, names)[0])
+    else:
+        lines.append(f"BEAM-MATCHED: {len(ib)} triplets, too few; robustness uses the other two maps and is "
+                     "'not evaluable' for the beam-matched part")
+        secondaries["beam-matched"] = None
     lines.append("")
-    rob = classify(primary, {"cell-matched": (tab_c, res_c), "gap-matched": (tab_g, res_g)})
-    lines.append("Interpreted departures of the primary map and their robustness (amendment 8):")
+    rob = classify(primary, secondaries)
+    lines.append("Interpreted departures of the primary map and their robustness (amendments 8-10):")
     if rob.empty:
         lines.append("  none interpreted in the primary map")
     for _, r in rob.iterrows():
-        lines.append(f"  {r['signal']:<9} {r['departure_ms']:.0f} ms ({'+' if r['sign'] > 0 else '-'}): cell-matched "
-                     f"{r['cell-matched']} (own lead {r['cell-matched own lead']:.0f}), gap-matched {r['gap-matched']} "
-                     f"(own lead {r['gap-matched own lead']:.0f}) -> {r['robustness']}")
+        parts = [f"{lab} {r[lab]} (own lead {r[lab + ' own lead']:.0f})" for lab in secondaries]
+        lines.append(f"  {r['signal']:<9} {r['departure_ms']:.0f} ms ({'+' if r['sign'] > 0 else '-'}): "
+                     + "; ".join(parts) + f" -> {r['robustness']}")
+    for lab, v in secondaries.items():
+        if v is not None:
+            lines += [""] + tv.map_text(f"SECONDARY {lab}", v[1], v[0], names)
     # gap split (descriptive)
     near = gap_groups(kept)
     lines += ["", f"GAP SPLIT (descriptive): both gaps <= {NEAR_GAP} shots against the rest"]
