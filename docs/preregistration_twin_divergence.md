@@ -171,3 +171,16 @@ run was started and stopped during its synthetic stage, before any MAST statisti
   lead is shorter (later, closer to the loss) than the planted onset by about 30 ms. "Never early" means: in the
   synthetic validation an interpreted departure was never earlier than the planted onset by more than 10 ms, for the
   shapes tested (linear ramp; in the bias grid also a step).
+
+### Amendment 5 (2026-12-07, after a fifth outside review of the draft introduction; before any MAST statistic was seen; reporting only)
+
+- **Population table** (`scripts/twin_population.py`, descriptive): the 4,794 discharges lost in the flat-top
+  (recorded or candidate; 4,676 in M5-M9 and 118 with campaign unknown, which is why the landmark and horizon studies
+  report 4,676) split into those with two earlier kept repeats (the map's triplets), one only, and none; per group the
+  count, campaign shares, recorded share, loss time and programmed-current peak (quartiles); for the triplets the
+  shot-gap distributions L - K1 and K1 - K2 and the share within a factor of two. The paper states that the map uses
+  the triplets only and gives this table in the supplement.
+- **Skew label on every verdict.** The "low power (skewed)" label of amendment 4 applies to the signal in every
+  table where it appears (main map, far family, placebo, secondaries), not only to the primary verdict.
+- **Far check scope, restated for the paper.** The far family is run on the triplets long enough to cover 500, 750
+  and 1000 ms before the loss, which in many of them are early absolute times; late-time drift is the placebo's check.
