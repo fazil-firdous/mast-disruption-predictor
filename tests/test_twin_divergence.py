@@ -78,3 +78,10 @@ def test_run_mast_end_to_end_on_fake_inputs(tmp_path, monkeypatch):
     assert "all campaigns (primary)" in out and "SENSITIVITY: block flips" in out
     assert "EFIT both-reconstructed" in out and "shot-number gaps" in out
     assert (tmp_path / "twin_divergence" / "n_clusters_main_case.csv").exists()
+
+
+def test_low_power_label_amendment_4():
+    assert tv.low_power(1.5) == "low power (skewed)"
+    assert tv.low_power(-1.01) == "low power (skewed)"
+    assert tv.low_power(0.9) == ""
+    assert tv.low_power(float("nan")) == ""

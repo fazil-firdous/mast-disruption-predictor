@@ -233,8 +233,14 @@ def verdicts(res, names, leads=MAIN_LEADS):
             lo, hi = np.percentile(b, [2.5, 97.5])
         rows.append({"signal": name, "departure_ms": dep, "sign": sign, "boot_lo": lo, "boot_hi": hi,
                      "far_flag": far_flag, "placebo_departure_ms": pdep, "placebo_skew": skew, "sign_ok": sign_ok,
-                     "interpreted": verdict.startswith("first detectable"), "verdict": verdict})
+                     "interpreted": verdict.startswith("first detectable"), "verdict": verdict,
+                     "power_note": low_power(skew)})
     return pd.DataFrame(rows)
+
+
+def low_power(skew):
+    """Amendment 4: signals with |placebo skewness| > 1 are labelled low power; absence there is uninformative."""
+    return "low power (skewed)" if np.isfinite(skew) and abs(skew) > SKEW_LIMIT else ""
 
 
 # ---------------------------------------------------------------- synthetic validation
@@ -474,7 +480,7 @@ def map_text(label, res, table, names):
                                                           f"{r['boot_lo']:.0f} to {r['boot_hi']:.0f})")
         pdep = "none" if np.isnan(r["placebo_departure_ms"]) else f"{r['placebo_departure_ms']:.0f} ms"
         lines.append(f"  {r['signal']:<9} departure {dep}; far {'FLAG' if r['far_flag'] else 'ok'}; placebo {pdep} -> "
-                     f"{r['verdict']}")
+                     f"{r['verdict']}" + (f" [{r['power_note']}]" if r.get("power_note") else ""))
     return lines
 
 
@@ -484,7 +490,7 @@ def run_mast():
     cluster = clusters(kept)
     res = analyse(collected, cluster, len(names))
     table = verdicts(res, names)
-    lines = ["Calibrated twin divergence map on MAST (docs/preregistration_twin_divergence.md, with amendment 1). Case "
+    lines = ["Calibrated twin divergence map on MAST (docs/preregistration_twin_divergence.md, amendments 1-4). Case "
              "L - K1, placebo K1 - K2; max-T over 19 signals x 30 leads (10-300 ms); far leads 500, 750, 1000 ms on a "
              "fixed cohort. First detectable departure = a conservative lower bound (late by 20-40 ms in the "
              "validation), not an onset. No model.", f"Triplets with shared windows: {len(collected):,}.", ""]
