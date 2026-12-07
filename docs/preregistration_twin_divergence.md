@@ -184,3 +184,20 @@ run was started and stopped during its synthetic stage, before any MAST statisti
   table where it appears (main map, far family, placebo, secondaries), not only to the primary verdict.
 - **Far check scope, restated for the paper.** The far family is run on the triplets long enough to cover 500, 750
   and 1000 ms before the loss, which in many of them are early absolute times; late-time drift is the placebo's check.
+
+### Amendment 6 (2026-12-07, after a sixth outside review of the draft introduction; before any MAST statistic was seen)
+
+- **Matching rule, stated for the paper.** A kept repeat is an earlier discharge of the same campaign, not lost,
+  whose programmed current differs from L's by less than 10% of the larger peak (RMS over their common time up to the
+  earlier loss, on a 1 ms grid, at least 50 ms of overlap) and whose peak is within 10% (`scripts/twin_check.py`).
+  The look-back of 30 shots was fixed in the twin test's protocol (docs/preregistration_v3.md) before any twin score
+  was computed. (Wording corrected the same day, before any MAST statistic: an earlier version added an unsupported
+  reason for the value 30.)
+- **Sensitivity to the look-back** (`scripts/twin_divergence_reach.py`, not confirmatory): the same map with the
+  look-back at 15 and 60 shots. The search is nearest first, so one search at 60 gives all three windows (a triplet
+  is in window w if L - K2 <= w); window 30 must reproduce the primary triplets, and the check is reported. Readings
+  and labels as in the primary map; a signal whose verdict changes between windows is reported as window-dependent.
+- **Order of commits.** The paper's data statement lists the commits of this protocol and amendments 1-6 with their
+  dates, and the commit of the first MAST run, so the order can be checked.
+- **Label definitions.** The definitions of recorded and candidate discharges are restated in the paper's
+  supplement, so the paper does not depend on the label paper's outcome.

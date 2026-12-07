@@ -490,9 +490,9 @@ def run_mast():
     cluster = clusters(kept)
     res = analyse(collected, cluster, len(names))
     table = verdicts(res, names)
-    lines = ["Calibrated twin divergence map on MAST (docs/preregistration_twin_divergence.md, amendments 1-4). Case "
+    lines = ["Calibrated twin divergence map on MAST (docs/preregistration_twin_divergence.md, amendments 1-6). Case "
              "L - K1, placebo K1 - K2; max-T over 19 signals x 30 leads (10-300 ms); far leads 500, 750, 1000 ms on a "
-             "fixed cohort. First detectable departure = a conservative lower bound (late by 20-40 ms in the "
+             "fixed cohort. First detectable departure = an approximate lower bound (late by 20-40 ms in the "
              "validation), not an onset. No model.", f"Triplets with shared windows: {len(collected):,}.", ""]
     lines += map_text("all campaigns (primary)", res, table, names)
     lines.append(counts_line(res, names))
