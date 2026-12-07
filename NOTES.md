@@ -2553,3 +2553,24 @@ inputs, mean (min to max); * positive in all three seeds.
   information content across bands (positive shares differ by band). Within seen campaigns only.
 - Follow-up worth specifying before running: the equilibrium group without its availability flags, and an
   availability-only arm.
+
+## 2026-12-07 - Equilibrium vs schedule: the equilibrium gain is in the values, not in when reconstructions exist
+
+`scripts/landmark_mast_eq_schedule.py`, protocol `docs/preregistration_equilibrium_schedule.md` (96a55c9; code 9a594d2;
+both before the run). Grouped random splits by repeat-programme cluster, seeds 1-5; Brier gain, mean (min to max);
+* positive in all five seeds. S = level-1 reconstruction schedule only (converged reconstructions in the window, age of
+the latest, median gap, unconverged attempts, has_* flags); no value enters S. Level-1 times for 4,612 of 4,794 lost
+discharges; S2 missing (no reconstruction yet) in 3.9% of decisions; 33 equilibrium and 9 schedule columns.
+
+| Comparison | 10-50 ms | 50-100 ms | 100-200 ms | 200-400 ms |
+|---|---|---|---|---|
+| **M+S+E over M+S (primary)** | +0.0047* | +0.0056* | +0.0097* | +0.0035* (+0.0017 to +0.0047) |
+| M+S over M (schedule alone) | +0.0000 | -0.0000 | +0.0014* | -0.0007 |
+| M+E over M (horizon repeat) | +0.0046* | +0.0055* | +0.0108* | +0.0035* |
+
+- **By the fixed reading:** the equilibrium values carry information beyond the machine-side inputs and the measured
+  reconstruction schedule in every band, including 200-400 ms. The schedule alone adds over the machine only at
+  100-200 ms (+0.0014, small next to +0.0097 for the values). The five-seed repeat of the horizon map agrees with it.
+- So the horizon map's equilibrium result is not shown to come from when reconstructions exist. Values can still carry
+  staleness that S does not capture exactly (S2 is its direct measure and is in S). Within seen campaigns only; not a
+  real-time claim (reconstructions are offline, held from each slice + 5 ms).

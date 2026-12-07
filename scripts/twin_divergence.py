@@ -91,8 +91,9 @@ def tstat(dc):
     return _t(dc, scale, np.isfinite(dc).sum(axis=-1))
 
 
-def max_t_null(dc, n_flips=N_FLIPS, seed=SEED):
-    """Per-draw maximum |T| over all cells under whole-cluster sign flips (the same flip for every cell)."""
+def max_t_null(dc, n_flips=N_FLIPS, seed=SEED, blocks=None):
+    """Per-draw maximum |T| over all cells under whole-cluster sign flips (the same flip for every cell). blocks, if
+    given, maps each cluster to a block and flips whole blocks together (amendment 2 sensitivity)."""
     import warnings
     rng = np.random.default_rng(seed)
     flat = dc.reshape(-1, dc.shape[-1])
@@ -102,7 +103,8 @@ def max_t_null(dc, n_flips=N_FLIPS, seed=SEED):
         n = np.isfinite(flat).sum(axis=1)
         out = np.empty(n_flips)
         for b in range(n_flips):
-            f = rng.choice((-1.0, 1.0), flat.shape[1])
+            f = rng.choice((-1.0, 1.0), flat.shape[1]) if blocks is None else \
+                rng.choice((-1.0, 1.0), int(blocks.max()) + 1)[blocks]
             out[b] = np.nanmax(np.abs(_t(flat * f, scale, n)))
     return out
 
@@ -199,7 +201,9 @@ def verdicts(res, names):
 
 # ---------------------------------------------------------------- synthetic validation
 
-SYN_FAMILIES = ("N", "P", "D", "PD")
+SYN_FAMILIES = ("N", "P", "D", "PD", "L", "S")  # L and S added by amendment 2
+T_LATE_S, LATE_RAMP_S = 0.25, 0.10  # L: an order drift that appears only after this absolute time
+BURST_SCALE = (0.0, 0.5, 1.0)  # S: skewed zero-median bursts, by shot order (K2, K1, L)
 SYN_SIGNALS = 5
 ONSET_MS, PRECURSOR, DRIFT = 120.0, 1.0, 0.3
 SYN_SEEDS = range(20261207, 20261227)
@@ -222,6 +226,14 @@ def synthetic(family, seed, n_clusters=600, onset=None, amplitude=PRECURSOR, sha
     for k in range(1, n_t):
         noise[..., k] = phi * noise[..., k - 1] + np.sqrt(1 - phi ** 2) * e[..., k]
     v = programme[:, None] + noise  # (triplet, order 0=K2 1=K1 2=L, signal, time)
+    t_loss = rng.uniform(0.35, 0.80, n_trip)
+    if family == "L":
+        absolute = t_loss[:, None] - lead_grid[None, :] / 1000
+        late = np.clip((absolute - T_LATE_S) / LATE_RAMP_S, 0, 1)
+        v[:, :, 2, :] += DRIFT * np.arange(3)[None, :, None] * late[:, None, :]
+    if family == "S":
+        bursts = np.exp(rng.normal(0, 1, (n_trip, 3, 2, n_t))) - 1.0  # median 0, positive skew
+        v[:, :, 2:4, :] += bursts * np.array(BURST_SCALE)[None, :, None, None]
     if family in ("D", "PD"):
         v[:, :, 1, :] += DRIFT * np.arange(3)[None, :, None]
     onset = ONSET_MS if onset is None else onset
@@ -251,7 +263,7 @@ def synthetic_rules(table):
         runs = f["seed"].nunique()
         departs = f["departure_ms"].notna() & ~f["far_flag"] & f["placebo_departure_ms"].isna()
         other = departs & ~f["signal"].isin(["s0"] if "P" in fam else []) & ~f["signal"].isin(
-            ["s1"] if "D" in fam else [])
+            ["s1"] if "D" in fam else []) & ~f["signal"].isin(["s2"] if fam == "L" else [])
         clean = runs - f.loc[other, "seed"].nunique()
         ok = clean >= 18
         msg = f"{fam}: runs with no unexpected departure {clean}/{runs}"
@@ -269,6 +281,15 @@ def synthetic_rules(table):
             flagged = int((d["far_flag"] | d["placebo_departure_ms"].notna()).sum())
             ok = ok and flagged >= 18
             msg += f"; drift flagged by far family or placebo {flagged}/{runs}"
+        if fam == "L":
+            d = f[f["signal"] == "s2"]
+            flagged = int((d["far_flag"] | d["placebo_departure_ms"].notna()).sum())
+            ok = ok and flagged >= 18
+            msg += f"; late-time order drift flagged by far family or placebo {flagged}/{runs}"
+        if fam == "S":
+            raw = f[f["signal"].isin(["s2", "s3"])]
+            msg += (f"; raw case departures on the bursty signals (before the checks) in "
+                    f"{raw.loc[raw['departure_ms'].notna(), 'seed'].nunique()}/{runs} runs")
         out[fam] = ok
         lines.append(f"  {msg} -> {'PASS' if ok else 'FAIL'}")
     return out, lines
@@ -276,12 +297,12 @@ def synthetic_rules(table):
 
 BIAS_GRID = {"onset_ms": (60.0, 120.0, 240.0), "amplitude": (0.5, 1.0, 2.0), "shape": ("linear", "step"),
              "phi": (0.9, 0.95)}
-BIAS_SEEDS = range(20261301, 20261306)
+BIAS_SEEDS = range(20261301, 20261321)  # 20 runs per condition (amendment 2)
 
 
 def run_bias_grid(n_flips=300):
     """Descriptive (amendment 1): first detectable departure minus true onset of the planted precursor over onset x
-    amplitude x shape x noise persistence, five runs each. No pass rule."""
+    amplitude x shape x noise persistence, 20 runs each. No pass rule."""
     import itertools
     rows = []
     for onset, amp, shape, phi in itertools.product(*BIAS_GRID.values()):
@@ -294,13 +315,13 @@ def run_bias_grid(n_flips=300):
         print(f"bias grid {onset} {amp} {shape} {phi} done", flush=True)
     table = pd.DataFrame(rows)
     g = table.groupby(["shape", "phi", "onset_ms", "amplitude"]).agg(
-        detected=("departure_ms", lambda x: int(x.notna().sum())), bias_median=("bias_ms", "median"),
+        detected=("departure_ms", lambda x: int(x.notna().sum())), runs=("seed", "nunique"), bias_median=("bias_ms", "median"),
         bias_min=("bias_ms", "min"), bias_max=("bias_ms", "max")).reset_index()
     lines = ["Twin divergence, bias grid (descriptive, amendment 1): first detectable departure minus planted onset, "
-             "5 runs per condition; main leads stop at 300 ms, so onsets beyond 300 ms are capped there.", ""]
+             "20 runs per condition; main leads stop at 300 ms, so onsets beyond 300 ms are capped there.", ""]
     for _, r in g.iterrows():
         lines.append(f"  {r['shape']:<6} phi {r['phi']:.2f} onset {r['onset_ms']:.0f} ms amplitude {r['amplitude']:.1f}: "
-                     f"detected {r['detected']}/5; bias median {r['bias_median']:+.0f} ms "
+                     f"detected {r['detected']}/{r['runs']}; bias median {r['bias_median']:+.0f} ms "
                      f"({r['bias_min']:+.0f} to {r['bias_max']:+.0f})")
     early = table["bias_ms"] > STEP_MS * 2
     lines += ["", f"Departures more than 10 ms earlier than the planted onset: {int(early.sum())} of "
@@ -317,8 +338,9 @@ def run_synthetic():
             print(f"{fam} {seed} done", flush=True)
     table = pd.concat(rows, ignore_index=True)
     ok, lines = synthetic_rules(table)
-    text = "\n".join(["Twin divergence, synthetic validation (docs/preregistration_twin_divergence.md): 20 runs per "
-                      "family, 600 clusters, 500 flips per run; onset 120 ms.", ""] + lines +
+    text = "\n".join(["Twin divergence, synthetic validation (docs/preregistration_twin_divergence.md, amendments 1-2): 20 runs "
+                      "per family, 600 clusters, 500 flips per run; onset 120 ms; L = late-time order drift, S = skewed "
+                      "zero-median bursts.", ""] + lines +
                      ["", f"Overall: {'PASS' if all(ok.values()) else 'FAIL'}"])
     return text, table
 
@@ -356,6 +378,7 @@ def efit_mask(collected, kept, t_loss, times, names):
 
     rows = np.array([n in EFIT_SIGNALS for n in names])
     out = {}
+    retained = {}
     for fam, leads in (("main", MAIN_LEADS), ("far", FAR_LEADS)):
         case = np.zeros((len(names), len(leads), len(collected)), dtype=bool)
         ctrl = np.zeros_like(case)
@@ -368,10 +391,26 @@ def efit_mask(collected, kept, t_loss, times, names):
                     continue
                 t = tq - lead_ms[hit[-1]] / 1000
                 l_, k1, k2 = has(r["shot_id"], t), has(r["k1"], t), has(r["k2"], t)
+                if fam == "main":
+                    retained.setdefault(h, []).append((l_, k1, k2))
                 case[rows, i, j] = l_ and k1
                 ctrl[rows, i, j] = k1 and k2
         out[(fam, "case")], out[(fam, "placebo")] = case, ctrl
+        if fam == "main":
+            out["retained"] = retained
     return out
+
+
+def efit_fixed(mask, leads=MAIN_LEADS):
+    """The EFIT mask restricted to triplets whose case cells are kept at every main lead (a fixed cohort)."""
+    keep_case = mask[("main", "case")].any(axis=0).all(axis=0)  # triplets kept at every lead (EFIT rows share it)
+    keep_ctrl = mask[("main", "placebo")].any(axis=0).all(axis=0)
+    out = {}
+    for key, m in mask.items():
+        if key == "retained":
+            continue
+        out[key] = m & (keep_case if key[1] == "case" else keep_ctrl)[None, None, :]
+    return out, int(keep_case.sum()), int(keep_ctrl.sum())
 
 
 def counts_line(res, names):
@@ -413,6 +452,22 @@ def run_mast():
     for arm in ("case", "placebo"):
         pd.DataFrame(res[("main", arm)]["t"], index=names, columns=MAIN_LEADS).to_csv(
             os.path.join(folder, f"t_main_{arm}.csv"))
+        pd.DataFrame(res[("main", arm)]["n"], index=names, columns=MAIN_LEADS).to_csv(
+            os.path.join(folder, f"n_clusters_main_{arm}.csv"))
+    gap_case = (kept["shot_id"] - kept["k1"]).to_numpy()
+    gap_ctrl = (kept["k1"] - kept["k2"]).to_numpy()
+    lines.append(f"  shot-number gaps, median (quartiles): L-K1 {np.median(gap_case):.0f} "
+                 f"({np.percentile(gap_case, 25):.0f}-{np.percentile(gap_case, 75):.0f}), K1-K2 {np.median(gap_ctrl):.0f} "
+                 f"({np.percentile(gap_ctrl, 25):.0f}-{np.percentile(gap_ctrl, 75):.0f}); the lost shot is always the "
+                 "later one of its pair, as the kept K1 is of the placebo pair")
+    # sensitivity (amendment 2): whole blocks of ten consecutive clusters flipped together
+    first = pd.Series(kept[["shot_id", "k1", "k2"]].min(axis=1).to_numpy()).groupby(cluster).min()
+    order = np.argsort(np.argsort(first.to_numpy()))
+    blocks = (order // 10)[np.arange(cluster.max() + 1)]
+    crit_b = float(np.quantile(max_t_null(res[("main", "case")]["dc"], N_FLIPS, SEED, blocks), 1 - ALPHA))
+    dep_b = departure(res[("main", "case")]["t"], crit_b, MAIN_LEADS)
+    lines += ["", f"SENSITIVITY: block flips (10 consecutive clusters per block), critical |T| {crit_b:.2f}:"]
+    lines += [f"  {n:<9} departure {'none' if np.isnan(d) else f'{d:.0f} ms'}" for n, (d, _) in zip(names, dep_b)]
     # secondary: per campaign, and the sign test share
     lines += ["", "SECONDARY (not confirmatory): per campaign"]
     camp = np.array([campaign.get(int(s), "?") for s in kept["shot_id"]])
@@ -430,10 +485,20 @@ def run_mast():
         et = et[et["converged"].astype(bool)]
         times = {int(k): np.sort(g["time"].to_numpy(dtype=float)) + config.EFIT_DELAY_MS / 1000
                  for k, g in et.groupby("shot_id")}
-        r = analyse(collected, cluster, len(names), n_boot=0, mask=efit_mask(collected, kept, t_loss, times, names))
+        mask = efit_mask(collected, kept, t_loss, times, names)
+        r = analyse(collected, cluster, len(names), n_boot=0, mask=mask)
         v = verdicts(r, names)
         lines += ["", "SECONDARY: EFIT signals only where both shots had a converged reconstruction in the window"]
+        ret = mask["retained"]
+        lines.append("  share of triplets with a reconstruction in the window, L / K1 / K2, at 10, 100, 200, 300 ms: " +
+                     "; ".join(f"{h} ms " + "/".join(f"{np.mean([x[k] for x in ret[h]]):.2f}" for k in range(3))
+                               for h in (10, 100, 200, 300) if h in ret))
         lines += map_text("all campaigns, EFIT both-reconstructed", r, v[v["signal"].isin(EFIT_SIGNALS)], names)
+        fixed_mask, n_case, n_ctrl = efit_fixed(mask)
+        r2 = analyse(collected, cluster, len(names), n_boot=0, mask=fixed_mask)
+        v2 = verdicts(r2, names)
+        lines += map_text(f"EFIT both-reconstructed at every main lead (fixed cohort: {n_case:,} case, {n_ctrl:,} placebo "
+                          "triplets)", r2, v2[v2["signal"].isin(EFIT_SIGNALS)], names)
     else:
         lines += ["", "SECONDARY EFIT both-reconstructed: not run (no level-1 times)"]
     dc = res[("main", "case")]["dc"]
