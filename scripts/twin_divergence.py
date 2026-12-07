@@ -350,6 +350,8 @@ def main():
     print(out)
     for i in range(0, len(out), 3400):
         notify.send(f"{title} ({i // 3400 + 1})\n\n" + out[i:i + 3400])
+    if "--synthetic" in sys.argv and "Overall: PASS" not in out:
+        sys.exit(1)  # the protocol: no MAST run until the validation passes
 
 
 if __name__ == "__main__":
