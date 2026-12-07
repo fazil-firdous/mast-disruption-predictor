@@ -259,3 +259,25 @@ run was started and stopped during its synthetic stage, before any MAST statisti
 - **A null result is a result.** On signals without the "low power (skewed)" label a map without interpreted
   departures is informative (the precursor family was interpreted in 20 of 20 validation runs); on labelled
   signals it is not (6 of 20). The results section is written so that either outcome reads correctly.
+
+### Amendment 9 (2026-12-07, after a ninth outside review and after the balance table of amendment 7 was seen; before any statistic of the map was seen)
+
+- **"Robust", in numbers.** A secondary map supports a primary departure at lead h if, under the secondary's own
+  max-T, its case cell at lead h rejects with the same sign; the secondary's own first detectable lead is reported
+  beside it. A secondary is "not evaluable" for that signal if it has fewer than 30 clusters (MIN_CLUSTERS) at any
+  main lead from 10 ms to h. Robust = supported in both the cell-matched and the gap-matched maps; not robust = not
+  supported in at least one with enough clusters; otherwise robustness not evaluable.
+- **Run record.** The MAST stage now prints and keeps its start time (UTC) and the code commit as the first line of
+  its output (`run_stamp`). The run on the server was started at the code of amendment 3 and pulls happened while its
+  synthetic stage ran; its MAST stage reads the code on disk when it starts, and the stamp records which commit that
+  was. The data statement states it.
+- **Looking at outputs.** The readings are applied by the scripts (`twin_divergence.py` writes the classification,
+  `twin_robustness.py` the robustness and the placebo rates). The raw cell tables (t, n, cluster values) are opened
+  only after both classification tables exist; anything opened earlier (for example to debug) is noted with the
+  reason in the results entry. Reporting order: placebo false-departure rates for every map (signals out of 19,
+  Clopper-Pearson interval, cells), then the primary map, then the secondaries and the gap split.
+- **Beam power (decision fixed after seeing the balance table, before any map statistic).** Over the common time up
+  to L's loss, lost discharges had higher mean beam power than their kept repeat (standardised difference +0.32 for
+  L - K1 against +0.06 for K1 - K2; 2,973 and 2,938 pairs). Beam power is an unmatched input. A departure of pnbi is
+  therefore reported as "departure in an unmatched input with a pre-existing imbalance" and is not interpreted as a
+  departure attributable to the loss, whatever its checks; the other balance results are reported as found.

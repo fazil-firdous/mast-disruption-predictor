@@ -226,6 +226,7 @@ def verdicts(res, names, leads=MAIN_LEADS):
             verdict = "departure not attributable to the loss (skewed signal; sign test does not agree)"
         else:
             verdict = f"first detectable departure {dep:.0f} ms"
+        verdict = unmatched_input(name, verdict)
         boot = res[("main", "case")].get("boot")
         lo = hi = np.nan
         if boot is not None and np.isfinite(dep):
@@ -236,6 +237,16 @@ def verdicts(res, names, leads=MAIN_LEADS):
                      "interpreted": verdict.startswith("first detectable"), "verdict": verdict,
                      "power_note": low_power(skew)})
     return pd.DataFrame(rows)
+
+
+UNMATCHED_IMBALANCED = ("pnbi",)  # amendment 9: beam power, unmatched, higher in L than in K1 before the loss
+
+
+def unmatched_input(name, verdict):
+    """Amendment 9: an interpreted departure of an unmatched input with a pre-existing imbalance is not interpreted."""
+    if name in UNMATCHED_IMBALANCED and verdict.startswith("first detectable"):
+        return f"departure in an unmatched input with a pre-existing imbalance ({verdict.split(' ', 3)[-1]})"
+    return verdict
 
 
 def low_power(skew):
@@ -583,6 +594,21 @@ def run_mast():
     return "\n".join(lines)
 
 
+def run_stamp():
+    """Amendment 9: start time (UTC) and code commit of the MAST run, printed at once and kept in the output."""
+    import datetime
+    import subprocess
+    try:
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
+                                cwd=os.path.dirname(os.path.abspath(__file__))).stdout.strip() or "unknown"
+    except OSError:
+        commit = "unknown"
+    line = (f"MAST run started {datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')} at "
+            f"commit {commit}")
+    print(line, flush=True)
+    return line
+
+
 def main():
     folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
     os.makedirs(folder, exist_ok=True)
@@ -595,7 +621,9 @@ def main():
         table.to_csv(os.path.join(folder, "synthetic_runs.csv"), index=False)
         name, title = "synthetic.txt", "Twin divergence, synthetic validation"
     else:
+        started = run_stamp()
         out, name, title = run_mast(), "mast.txt", "Twin divergence map, MAST"
+        out = started + "\n" + out
     with open(os.path.join(folder, name), "w") as f:
         f.write(out + "\n")
     print(out)
