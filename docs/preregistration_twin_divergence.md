@@ -305,3 +305,26 @@ run was started and stopped during its synthetic stage, before any MAST statisti
   data statement shows that the loaded commit is at or after this amendment's code.
 - **Paper wording.** "Matched on the programmed plasma current" replaces "the kept repeat of the same programme" and
   "programme-matched map" in the title, introduction and contributions.
+
+### Amendment 11 (2026-12-07; reporting only, no change to any rule; the protocol is frozen after this, except for bug fixes, which will be labelled)
+
+Written after the balance table was seen and while the MAST stage of the server run may have started, before any
+statistic of the map was seen.
+- **Beam-matched map.** If its L - K1 beam-power standardised difference after the restriction still exceeds 0.10 in
+  absolute value, the map is labelled "imbalance not removed"; the robustness rule is unchanged. Its campaign mix and
+  loss-time quartiles are reported beside the primary's ("similar on these variables" style).
+- **Per-secondary support.** Each interpreted departure gets three columns (cell-matched, gap-matched,
+  beam-matched: supported / not supported / not evaluable), each with the smallest cluster count over the leads of
+  the run, so "not evaluable" and "not supported" can be told apart. A departure supported in the cell- and
+  gap-matched maps but not the beam-matched one is described as "not robust to beam matching".
+- **Label rule.** The label for unmatched inputs reads the point estimate of the balance table, not its interval;
+  at this sample size a difference of 0.10 is detectable, so the label is expected to fire, by design. Solenoid
+  current, if it meets the rule, gets the label only, not a matched secondary (it is driven by the current control
+  and responds to the plasma, so matching on it would condition on a response).
+- **Standardised difference.** Same definition as the values reported before (+0.32 and +0.06 were computed this
+  way); the final intervals use 2,000 programme-cluster resamples.
+- **Reproduction check.** The robustness script recomputes the primary map with the current code and compares, by
+  SHA-256, the decision columns (departure lead, sign, far flag, placebo departure, placebo skewness, sign test)
+  with the saved primary output; equality shows that amendments 7-10 did not change the primary decision path.
+- **Paper.** The data statement gives the order with commits: balance table seen, amendments 7-11 written, then
+  the map.
