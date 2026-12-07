@@ -69,3 +69,27 @@ Primary (M+S+E over M+S) positive in all five seeds in every band: +0.0047, +0.0
 +0.0017 to +0.0047). Schedule alone over M positive in all seeds only at 100-200 ms (+0.0014). By the fixed reading the
 equilibrium values carry information beyond the machine-side inputs and the measured schedule at every band. Table and
 caveats in NOTES.md 2026-12-07.
+
+### Amendment 1 (2026-12-07, after the primary result and an outside review, before any of this was computed)
+
+Sensitivity of the primary result; descriptive, it does not change the primary reading above.
+`scripts/landmark_mast_eq_sensitivity.py`.
+
+- **Intervals on the grouped splits.** For each band and seed, the Brier gain of M+S+E over M+S and of M+S over M
+  with a 95% interval from 1,000 resamples of repeat-programme clusters of the test set (`audit.cluster_gain` with the
+  cluster as the unit).
+- **Size.** The same gains as a share of the M+S Brier (relative gain), and the Brier of a constant prediction at the
+  training positive share, so the gain can be read against the baseline it improves on.
+- **Resolution or reliability.** Murphy decomposition (10 equal-count bins) of M+S and M+S+E per band, pooled over the
+  five seeds' test sets: does the gain come from resolution (ranking) or reliability (calibration)?
+- **Rolling origin by campaign**, the steps of `scripts/landmark_mast_rolling.py` (fit M5, stop M6, test M7; fit
+  M5-M6, stop M7, test M8; fit M5-M7, stop M8, test M9), per band, M+S+E over M+S and M+S over M, with 95%
+  discharge-bootstrap intervals (1,000).
+- **Reading (fixed now).** Grouped splits: a band whose five intervals all exclude zero is "values add beyond machine
+  and schedule, with intervals"; otherwise "positive in all seeds, not resolved by intervals in every seed". Rolling
+  origin: a band whose gain is positive at all three steps with intervals excluding zero is "values add forward in
+  time at that band"; any step with a negative gain, or mixed signs, is "not shown to transfer to later campaigns"
+  (the horizon map's own rolling-origin results did not transfer either, NOTES.md 2026-11-29). No claim about later
+  campaigns is made otherwise.
+- Not claimed: independence from the twin divergence map (both use the same lost discharges), a warning time or
+  real-time availability.
