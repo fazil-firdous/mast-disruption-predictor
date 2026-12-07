@@ -2554,7 +2554,7 @@ inputs, mean (min to max); * positive in all three seeds.
 - Follow-up worth specifying before running: the equilibrium group without its availability flags, and an
   availability-only arm.
 
-## 2026-12-07 - Equilibrium vs schedule: the equilibrium gain is in the values, not in when reconstructions exist
+## 2026-12-07 - Equilibrium vs schedule: the fixed reading is met (values add beyond machine + measured schedule in every band)
 
 `scripts/landmark_mast_eq_schedule.py`, protocol `docs/preregistration_equilibrium_schedule.md` (96a55c9; code 9a594d2;
 both before the run). Grouped random splits by repeat-programme cluster, seeds 1-5; Brier gain, mean (min to max);
@@ -2571,6 +2571,12 @@ discharges; S2 missing (no reconstruction yet) in 3.9% of decisions; 33 equilibr
 - **By the fixed reading:** the equilibrium values carry information beyond the machine-side inputs and the measured
   reconstruction schedule in every band, including 200-400 ms. The schedule alone adds over the machine only at
   100-200 ms (+0.0014, small next to +0.0097 for the values). The five-seed repeat of the horizon map agrees with it.
+- Limits of this result (outside review, same day): random grouped splits only, so it says the sign is stable over
+  fits within seen campaigns, not that it holds forward in time (rolling-origin gains of this size did not, NOTES
+  2026-11-29); five seeds give no interval; the gains are not yet given as a share of the baseline Brier loss or split
+  into resolution and reliability. "Schedule alone adds only at 100-200 ms" says these schedule features carry little
+  elsewhere, not that no schedule effect exists. Not a confirmation independent of the twin map: same archive, same
+  reconstructions.
 - So the horizon map's equilibrium result is not shown to come from when reconstructions exist. Values can still carry
   staleness that S does not capture exactly (S2 is its direct measure and is in S). Within seen campaigns only; not a
   real-time claim (reconstructions are offline, held from each slice + 5 ms).
