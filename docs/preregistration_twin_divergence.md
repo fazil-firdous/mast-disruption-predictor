@@ -1,0 +1,84 @@
+# Calibrated twin divergence map: how early does a lost MAST discharge depart from its kept repeat? (protocol)
+
+Written 2026-12-07, before any statistic of this study was computed on MAST data. The git commit that adds this file
+is its timestamp. Changes after the first result go at the bottom with their date.
+
+## Why
+
+The exploratory twin differences (`scripts/twin_differences.py`; Paper 2, supplement S2) described, per signal and
+lead, how often a lost discharge L is further from its nearest kept same-programme repeat K1 than two kept repeats (K1,
+K2) are from each other, and stated that no calibrated null was claimed. This study is the calibrated version: a
+model-free map of when each measured signal of a lost discharge departs from its kept repeat, with family-wise error
+control over signals and leads, a placebo on kept-kept repeats, a far-lead matching check, and a synthetic validation
+of the departure estimator run before any MAST statistic. Precursor onset times and superposed-epoch analyses are
+classical in disruption studies; what is new here is the programme-matched design with a placebo calibration, not the
+idea of an earliest departure time.
+
+## Data (fixed now)
+
+- Triplets L, K1, K2 of `scripts/twin_differences.py` (RESULTS_DIR/twin_differences/triplets.csv): L lost in the
+  flat-top; K1 and K2 the two nearest earlier kept discharges of the same campaign with a matching recorded current
+  programme (K1 nearer, so later in shot order than K2).
+- Values: the 20 ms window means of the 19 signals of that script, from the window table with the documented
+  saddle-sign correction (`scripts/saddle_correction.py`, `load_tables`). Windows of the three discharges on their
+  common time bins (`twin_differences.series`), at or after L's flat-top start and before L's loss time T.
+- Case difference L - K1; placebo difference K1 - K2 (the later minus the earlier kept repeat, the same order rule as
+  the case), both at the same absolute time, the alignment of the twin test.
+- Leads: the main family uses h = 10, 20, ..., 300 ms; the far family h = 500, 750, 1000 ms. At lead h a triplet
+  contributes its common bin with T - t in [h, h + 5 ms), if there is one.
+- Unit: programme cluster, the connected components of the graph joining L, K1 and K2 of every triplet. A cell's
+  cluster value is the mean of its triplets' differences in that cluster.
+
+## Statistic
+
+For signal s and lead h, with cluster values d_c over the n clusters that have one:
+T(s, h) = sqrt(n) median(d_c) / (1.4826 median|d_c|); undefined with fewer than 30 clusters.
+
+## Null and multiplicity
+
+- Sign flips of whole clusters, the same flip applied to every cell (2,000 draws, seed 42): under no difference the
+  case and its twin are exchangeable at matched time.
+- Westfall-Young max-T: a cell is significant if |T| exceeds the 95th percentile of the per-draw maximum |T| over its
+  family (main: 19 signals x 30 leads; far: 19 x 3). This controls the family-wise error rate at 5% under the
+  sign-flip null.
+- The sign-flip null can be miscalibrated because the case is always the later shot and is chosen by its outcome.
+  The placebo (K1 - K2) shows what the same procedure finds when nothing is lost; it is computed identically.
+
+## Departure lead
+
+For each signal, the departure lead is the largest h such that every main-family lead from 10 ms to h is significant
+with the same sign (a persistent run anchored at the loss); none if 10 ms is not significant. Interval: 400 cluster
+bootstrap resamples, each thresholded at the critical value of the original max-T null, 2.5-97.5 percentiles.
+
+## Reading (fixed now)
+
+- A signal departs before the loss by h if its departure lead is h, its far family has no significant cell, and its
+  placebo departure lead is none. Then L differs from its kept repeat in that signal from h onward, beyond what two
+  kept repeats show.
+- If the far family has a significant cell for a signal, the matching is not good enough for that signal and its
+  departure is not interpreted as a loss precursor.
+- If the placebo departs for a signal, the case departure for that signal is reported but not interpreted.
+- The programmed current (ref) is a matching check: a departure there means the twins are not matched on what they
+  were matched on, and every departure is then read with that caveat.
+- Not claimed: a warning time, a cause, real-time availability, or that a model would use the signal.
+
+## Synthetic validation (run first, on its own seeds)
+
+`scripts/twin_divergence.py --synthetic`: clusters of triplets on a 5 ms grid, each signal a shared programme
+trajectory plus a smooth shot-level noise process; families, 20 runs each on fixed seeds:
+- N: no difference;
+- P: one signal in L carries a precursor growing linearly from zero at an onset 120 ms before T;
+- D: one signal drifts with shot order (each later shot higher by a fixed step), no precursor;
+- PD: P and D on different signals.
+
+Pass rules: N, no signal departs in at least 18 of 20 runs; P, the precursor signal departs in at least 18 of 20 runs
+and its departure lead is never above the true onset plus 10 ms (no early bias beyond one step), and no other signal
+departs in at least 18 of 20 runs; D, the drifting signal is flagged by the far family or the placebo in at least 18
+of 20 runs; PD, both of the above. The bias of the departure lead (estimated minus true onset) is reported. If a rule
+fails, the failure is recorded, the generator or estimator is changed and documented here, and the validation is run
+again on new seeds before any MAST run.
+
+## Secondary (reported, not read as confirmatory)
+
+The same map per campaign (M5-M9) on that campaign's triplets; the sign test (share of clusters with d_c > 0) at each
+cell; the map with the original (uncorrected) saddle feature.
