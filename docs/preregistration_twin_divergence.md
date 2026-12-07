@@ -107,3 +107,30 @@ run was started and stopped during its synthetic stage, before any MAST statisti
 - **Secondary, EFIT signals.** The map for q95, li, beta_N, elongation and axis height restricted to cells where both
   shots of the difference had a converged level-1 reconstruction available in the 20 ms window (level-1 times of the
   source audit), to separate reconstruction schedule from values. Not confirmatory.
+
+### Amendment 2 (2026-12-07, after a second outside review; before any MAST statistic)
+
+- **Placebo times.** Already as required: each placebo pair (K1 - K2) is evaluated on the common bins of its own
+  triplet, at the real lost shot's loss time, so placebo and case share absolute times, lead grid and cluster. By the
+  twin construction the lost shot is always the later shot of its pair, as K1 is of the placebo pair, so the placebo's
+  order rule matches the case exactly and an order-stratified split does not exist here. The shot-number gaps L - K1
+  and K1 - K2 are reported.
+- **Two synthetic families added to the validation** (same seeds, same 20 runs, pass rule as before):
+  L, a late-time order drift on one signal (each later shot higher by the drift step, ramping in only after 0.25 s of
+  absolute time; loss times 0.35-0.80 s), with no precursor: pass if that signal is flagged by the far family or the
+  placebo in at least 18 of 20 runs and no other signal departs in at least 18 of 20;
+  S, skewed bursts with zero median (exp(N(0,1)) - 1 per sample, scaled 0, 0.5, 1 for K2, K1, L) on two signals, with
+  no precursor: pass if no signal has a "first detectable departure" in at least 18 of 20 runs; the raw case
+  departures on the bursty signals, before the checks, are reported as the calibration of the flip null under skew.
+- **No transform.** Signals are differenced as stored (several can be negative or near zero); no log transform.
+- **Reading under skew.** A departure means the cluster summaries of L - K1 are not centred at zero at that lead; with
+  bursty signals this can come from a change in shape (burst frequency) as well as in level. The paper says so.
+- **Zero scale.** A cell whose median |d_c| is zero is not evaluable (no T, never in the maximum).
+- **Sensitivity: block flips.** The max-T threshold recomputed with blocks of ten consecutive clusters (ordered by
+  their earliest shot) flipped together; departures at that threshold reported. Not confirmatory.
+- **Counts.** Clusters per signal x lead saved for case and placebo.
+- **Bias grid:** 20 runs per condition instead of five.
+- **EFIT secondary:** the share of triplets with a reconstruction in the window for L, K1 and K2 at 10, 100, 200 and
+  300 ms, and the same map on a fixed cohort of triplets with both-reconstructed cells at every main lead.
+- **Far family scope.** On its fixed cohort of long shots it tests early absolute times in long, late-loss shots only;
+  it does not test late-time drift in the rest of the cohort (that is the placebo's job). The paper says so.
