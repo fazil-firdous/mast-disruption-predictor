@@ -157,3 +157,30 @@ run was started and stopped during its synthetic stage, before any MAST statisti
   descriptive, the raw and interpreted detection rates are reported as the power cost of skew; its other signals
   follow the precursor-free rule.
 - **Zero scale.** The number of cells removed per signal is reported.
+
+### Amendment 4 (2026-12-07, after a fourth outside review of the validation and the draft introduction; before any MAST statistic was seen; reporting only, no rule changed)
+
+- **SP result kept as found.** In the validation a precursor on a bursty signal was detected by the raw test in 20 of
+  20 runs and interpreted in 6 of 20. The skew rule is not changed after seeing this; the paper reports it as a
+  limitation.
+- **Low-power label.** Every signal whose placebo skewness exceeds 1 in absolute value carries the label "low power
+  (skewed)" in the table and figure, whatever its verdict. For those signals the absence of an interpreted departure
+  is uninformative and is not read as evidence of absence. The label is a function of the saved `placebo_skew`
+  column, so for a run already in progress it is added from the saved table without recomputing anything.
+- **Sign convention for the bias.** Bias = estimated departure lead minus planted onset; -30 ms means the estimated
+  lead is shorter (later, closer to the loss) than the planted onset by about 30 ms. "Never early" means: in the
+  synthetic validation an interpreted departure was never earlier than the planted onset by more than 10 ms, for the
+  shapes tested (linear ramp; in the bias grid also a step).
+
+### Amendment 5 (2026-12-07, after a fifth outside review of the draft introduction; before any MAST statistic was seen; reporting only)
+
+- **Population table** (`scripts/twin_population.py`, descriptive): the 4,794 discharges lost in the flat-top
+  (recorded or candidate; 4,676 in M5-M9 and 118 with campaign unknown, which is why the landmark and horizon studies
+  report 4,676) split into those with two earlier kept repeats (the map's triplets), one only, and none; per group the
+  count, campaign shares, recorded share, loss time and programmed-current peak (quartiles); for the triplets the
+  shot-gap distributions L - K1 and K1 - K2 and the share within a factor of two. The paper states that the map uses
+  the triplets only and gives this table in the supplement.
+- **Skew label on every verdict.** The "low power (skewed)" label of amendment 4 applies to the signal in every
+  table where it appears (main map, far family, placebo, secondaries), not only to the primary verdict.
+- **Far check scope, restated for the paper.** The far family is run on the triplets long enough to cover 500, 750
+  and 1000 ms before the loss, which in many of them are early absolute times; late-time drift is the placebo's check.
