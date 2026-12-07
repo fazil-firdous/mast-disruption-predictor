@@ -1,11 +1,7 @@
-from collections import namedtuple
-
 import numpy as np
 import pandas as pd
 
 from scripts import twin_posthoc as tp
-
-Row = namedtuple("Row", "shot_id k1 k2")
 
 
 def test_detectable_scale():
@@ -14,15 +10,28 @@ def test_detectable_scale():
     dc[0, 1, 20:] = np.nan  # only 20 clusters -> below MIN_CLUSTERS
     m = tp.detectable(dc, 3.0)
     assert np.isclose(m[0, 0], 3.0 * 1.4826 / 10) and np.isnan(m[0, 1])
+    assert np.isclose(tp.detectable(dc, 3.0, tp.Z80)[0, 0], (3.0 + tp.Z80) * 1.4826 / 10)
 
 
-def test_tight_match_and_flow():
+def test_flow_counts():
     bins = np.arange(10)
-    v = lambda ref: np.column_stack([np.zeros(10), np.full(10, ref)])  # noqa: E731
-    by = {1: (bins, v(100.0)), 2: (bins, v(100.5)), 3: (bins, v(100.0)), 4: (bins, v(105.0))}
-    t_loss = 10 * tp.td.STRIDE_S
-    assert tp.tight_match(by, Row(1, 2, 3), t_loss, None, 1)
-    assert not tp.tight_match(by, Row(1, 4, 3), t_loss, None, 1)
+    v = np.zeros((10, len(tp.td.SIGNALS)))
+    by = {1: (bins, v), 2: (bins, v), 3: (bins, v)}
     trip = pd.DataFrame({"shot_id": [1, 1, 5], "k1": [2, 9, 2], "k2": [3, 3, 3]})
-    f = tp.flow(trip, by, {1: t_loss, 5: np.nan}, {})
+    f = tp.flow(trip, by, {1: 10 * tp.td.STRIDE_S, 5: np.nan}, {})
     assert f["no finite loss time"] == 1 and f["a shot without windows"] == 1 and f["analysed"] == 1
+
+
+def test_informative_nulls_and_predicted_lead():
+    t = pd.DataFrame({"signal": ["a", "b", "c", "ref"], "departure_ms": [np.nan, 10.0, np.nan, np.nan],
+                      "power_note": [np.nan, np.nan, "low power (skewed)", np.nan]})
+    assert tp.informative_nulls(t) == ["a"]
+    leads = np.array([10.0, 20.0, 30.0, 40.0])
+    assert tp.predicted_lead(np.array([3, 2, 1, 0.0]), np.full(4, 1.5), leads) == 20.0
+    assert np.isnan(tp.predicted_lead(np.zeros(4), np.ones(4), leads))
+    assert tp.predicted_lead(np.full(4, 2.0), np.ones(4), leads) == 40.0
+
+
+def test_median_interval():
+    m, lo, hi, n = tp.median_interval(np.r_[np.arange(50.0), np.nan], n_boot=200)
+    assert n == 50 and lo <= m <= hi and m == 24.5
