@@ -47,3 +47,34 @@ def test_synthetic_families_behave():
     d = tv.synthetic_run("D", 3, n_flips=200, n_clusters=400)
     row = d[d["signal"] == "s1"].iloc[0]
     assert row["far_flag"] or np.isfinite(row["placebo_departure_ms"])
+
+
+def test_run_mast_end_to_end_on_fake_inputs(tmp_path, monkeypatch):
+    from scripts import mast_source_audit as msa
+    from scripts import twin_differences as td
+    from src import config
+    rng = np.random.default_rng(1)
+    n_sig, collected, rows, t_loss = len(td.SIGNALS), [], [], {}
+    grid = np.arange(1100.0, 0.0, -5.0)
+    for j in range(90):
+        lost, k1, k2 = 30000 + 3 * j + 2, 30000 + 3 * j + 1, 30000 + 3 * j
+        case = rng.normal(0, 1, (len(grid), n_sig))
+        case[:, 0] += np.clip(1 - grid / 120, 0, None) * 2
+        collected.append((None, grid + rng.uniform(0, 5), case, rng.normal(0, 1, (len(grid), n_sig))))
+        rows.append({"shot_id": lost, "k1": k1, "k2": k2})
+        t_loss[lost] = 0.6
+    kept = pd.DataFrame(rows)
+    campaign = {r["shot_id"]: ("M8" if i < 70 else "M9") for i, r in enumerate(rows)}
+    monkeypatch.setattr(tv, "mast_inputs", lambda: (collected, kept, campaign, t_loss))
+    monkeypatch.setattr(tv, "N_FLIPS", 100)
+    shots = sorted(set(kept["shot_id"]) | set(kept["k1"]) | set(kept["k2"]))
+    et = pd.DataFrame([{"shot_id": s, "time": t, "converged": True} for s in shots for t in np.arange(0, 0.7, 0.01)])
+    path = tmp_path / "efm.parquet"
+    et.to_parquet(path)
+    monkeypatch.setattr(msa, "table_path", lambda: str(path))
+    monkeypatch.setattr(config, "RESULTS_DIR", str(tmp_path))
+    monkeypatch.setattr(tv, "MIN_CLUSTERS", 20)
+    out = tv.run_mast()
+    assert "all campaigns (primary)" in out and "SENSITIVITY: block flips" in out
+    assert "EFIT both-reconstructed" in out and "shot-number gaps" in out
+    assert (tmp_path / "twin_divergence" / "n_clusters_main_case.csv").exists()
