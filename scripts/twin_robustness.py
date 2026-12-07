@@ -1,4 +1,4 @@
-"""Twin divergence, amendments 8-10 (docs/preregistration_twin_divergence.md): run after the primary map
+"""Twin divergence, amendments 8-11 (docs/preregistration_twin_divergence.md): run after the primary map
 (scripts/twin_divergence.py), it classifies each interpreted departure as robust or not from the cell-matched and
 gap-matched maps, reports the placebo's false-departure rate for every map first, the gap split, and the SHA-256 of
 the output files.
@@ -52,6 +52,39 @@ def departs_with(table, res, name, sign, dep):
     return ("not evaluable" if any(n[j] < tv.MIN_CLUSTERS for j in run) else "no"), own
 
 
+def min_clusters(v, name, dep):
+    """Amendment 11: the smallest cluster count of a secondary over the main leads from 10 ms to dep (NaN if absent)."""
+    if v is None:
+        return np.nan
+    i = list(v[0]["signal"]).index(name)
+    run = [j for j, h in enumerate(tv.MAIN_LEADS) if h <= dep]
+    return int(np.min(v[1][("main", "case")]["n"][i][run]))
+
+
+DECISION_COLUMNS = ("departure_ms", "sign", "far_flag", "placebo_departure_ms", "placebo_skew", "sign_ok")
+
+
+def decision_hash(table):
+    """Amendment 11: SHA-256 of the primary decision columns, rounded, in signal order."""
+    t = table.sort_values("signal")[["signal", *DECISION_COLUMNS]].copy()
+    for c in ("departure_ms", "placebo_departure_ms", "placebo_skew"):
+        t[c] = t[c].astype(float).round(6)
+    t["sign"] = t["sign"].astype(float).round(0)
+    t["far_flag"] = t["far_flag"].astype(bool)
+    t["sign_ok"] = t["sign_ok"].astype(bool)
+    return hashlib.sha256(t.to_csv(index=False).encode()).hexdigest()
+
+
+def composition(kept, t_loss, campaign):
+    """Campaign mix and loss-time quartiles of a set of triplets (amendment 11)."""
+    camp = pd.Series([campaign.get(int(s), "?") for s in kept["shot_id"]]).value_counts(normalize=True)
+    tq = np.array([t_loss.get(int(s), np.nan) for s in kept["shot_id"]], dtype=float)
+    tq = tq[np.isfinite(tq)]
+    q = np.percentile(tq, [25, 50, 75]) if len(tq) else [np.nan] * 3
+    return (f"loss time {q[1]:.3f} s ({q[0]:.3f} to {q[2]:.3f}); campaigns "
+            + ", ".join(f"{c} {v:.0%}" for c, v in sorted(camp.items())))
+
+
 def classify(primary, secondaries):
     """primary: departures table; secondaries: {label: (table, res)} -> one row per interpreted signal."""
     rows = []
@@ -61,11 +94,15 @@ def classify(primary, secondaries):
                for lab, v in secondaries.items()}
         found = {lab: v[0] for lab, v in got.items()}
         own = {f"{lab} own lead": v[1] for lab, v in got.items()}
+        thin = {f"{lab} min clusters": min_clusters(v, r.signal, r.departure_ms) for lab, v in secondaries.items()}
         vals = set(found.values())
         verdict = ("robust" if vals == {"yes"} else
                    "robustness not evaluable" if "not evaluable" in vals and "no" not in vals else
                    "not robust")
-        rows.append({"signal": r.signal, "departure_ms": r.departure_ms, "sign": r.sign, **found, **own,
+        if (found.get("beam-matched") == "no" and found.get("cell-matched") == "yes"
+                and found.get("gap-matched") == "yes"):
+            verdict = "not robust to beam matching"
+        rows.append({"signal": r.signal, "departure_ms": r.departure_ms, "sign": r.sign, **found, **own, **thin,
                      "robustness": verdict})
     return pd.DataFrame(rows)
 
@@ -118,12 +155,16 @@ def main():
     primary = pd.read_csv(os.path.join(folder, "departures.csv"))
     primary["verdict"] = [tv.unmatched_input(n, v) for n, v in zip(primary["signal"], primary["verdict"])]
     primary["interpreted"] = primary["verdict"].str.startswith("first detectable")  # amendment 9, also for older runs
-    collected, kept, _, t_loss = tv.mast_inputs()
+    collected, kept, campaign, t_loss = tv.mast_inputs()
     names = list(td.SIGNALS)
     cluster = tv.clusters(kept)
     lines = ["Twin divergence, amendments 8-10: robustness of interpreted departures, placebo rates per map, gap split.", ""]
     res_p = tv.analyse(collected, cluster, len(names), n_boot=0)
-    lines.append("PRIMARY " + placebo_rate(res_p, names)[0])
+    saved, again = decision_hash(primary), decision_hash(tv.verdicts(res_p, names))
+    lines.append(f"Reproduction check (amendment 11): primary decision columns saved {saved[:16]}, recomputed with the "
+                 f"current code {again[:16]} -> {'IDENTICAL' if saved == again else 'DIFFERENT'}")
+    lines.append(f"PRIMARY ({len(collected):,} triplets; {composition(kept, t_loss, campaign)}) "
+                 + placebo_rate(res_p, names)[0])
     # gap-matched (amendment 3)
     a = (kept["shot_id"] - kept["k1"]).to_numpy()
     b = (kept["k1"] - kept["k2"]).to_numpy()
@@ -164,8 +205,11 @@ def main():
         w = windows[windows["shot_id"].isin(set(sub["shot_id"]) | set(sub["k1"]) | set(sub["k2"]))]
         bal = tb.summarise(tb.beam_rows(sub, w[["shot_id", "t_end", "pnbi_mean"]], t_loss))
         smds = ", ".join(f"{r.arm} {r.std_diff:+.3f}" for r in bal.itertuples())
-        lines.append(f"BEAM-MATCHED ({len(ib):,} triplets, {tv.clusters(sub).max() + 1:,} clusters; beam power "
-                     f"std. difference after restriction: {smds}) " + placebo_rate(res_b, names)[0])
+        case_smd = bal.loc[bal["arm"] == "case L-K1", "std_diff"]
+        flag = " IMBALANCE NOT REMOVED" if len(case_smd) and abs(float(case_smd.iloc[0])) > 0.10 else ""
+        lines.append(f"BEAM-MATCHED{flag} ({len(ib):,} triplets, {tv.clusters(sub).max() + 1:,} clusters; beam power "
+                     f"std. difference after restriction: {smds}; {composition(sub, t_loss, campaign)}) "
+                     + placebo_rate(res_b, names)[0])
     else:
         lines.append(f"BEAM-MATCHED: {len(ib)} triplets, too few; robustness uses the other two maps and is "
                      "'not evaluable' for the beam-matched part")
@@ -176,7 +220,8 @@ def main():
     if rob.empty:
         lines.append("  none interpreted in the primary map")
     for _, r in rob.iterrows():
-        parts = [f"{lab} {r[lab]} (own lead {r[lab + ' own lead']:.0f})" for lab in secondaries]
+        parts = [f"{lab} {r[lab]} (own lead {r[lab + ' own lead']:.0f}; min clusters {r[lab + ' min clusters']:.0f})"
+                 for lab in secondaries]
         lines.append(f"  {r['signal']:<9} {r['departure_ms']:.0f} ms ({'+' if r['sign'] > 0 else '-'}): "
                      + "; ".join(parts) + f" -> {r['robustness']}")
     for lab, v in secondaries.items():
