@@ -3,6 +3,7 @@ and lead before the loss, does a lost discharge differ from its nearest kept sam
 over signals and leads, a kept-kept placebo and a far-lead matching check? No model.
 
     python scripts/twin_divergence.py --synthetic   # validation of the estimator (run first)
+    python scripts/twin_divergence.py --bias-grid   # descriptive bias of the departure lead (amendment 1)
     python scripts/twin_divergence.py               # MAST
 
 Writes RESULTS_DIR/twin_divergence/. Outside every stamp.
@@ -134,21 +135,39 @@ def boot_departure(dc, crit, leads, n_boot=N_BOOT, seed=SEED):
     return out
 
 
-def analyse(collected, cluster, n_signals, n_flips=N_FLIPS, n_boot=N_BOOT, seed=SEED):
-    """Everything the reading needs for one set of triplets: main and far maps for case and placebo."""
+def far_cohort(collected, leads=FAR_LEADS):
+    """True for triplets whose common bins cover every far lead (amendment 1: the far family on a fixed cohort)."""
+    out = []
+    for _, lead_ms, _, _ in collected:
+        lead_ms = np.asarray(lead_ms, dtype=float)
+        out.append(all(((lead_ms >= h - 1e-6) & (lead_ms < h + STEP_MS - 1e-6)).any() for h in leads))
+    return np.array(out, dtype=bool)
+
+
+def analyse(collected, cluster, n_signals, n_flips=N_FLIPS, n_boot=N_BOOT, seed=SEED, mask=None):
+    """Everything the reading needs for one set of triplets: main and far maps for case and placebo. mask, if given,
+    maps (family, arm) to a boolean array (signals, leads, triplets) of differences to keep."""
     out = {}
+    fixed = far_cohort(collected)
     for fam, leads in (("main", MAIN_LEADS), ("far", FAR_LEADS)):
         case, ctrl = cells(collected, leads, n_signals)
+        if fam == "far":
+            case[..., ~fixed] = np.nan
+            ctrl[..., ~fixed] = np.nan
+        if mask is not None:
+            case = np.where(mask[(fam, "case")], case, np.nan)
+            ctrl = np.where(mask[(fam, "placebo")], ctrl, np.nan)
         for arm, diff in (("case", case), ("placebo", ctrl)):
             dc = cluster_values(diff, cluster)
             t = tstat(dc)
             crit = float(np.quantile(max_t_null(dc, n_flips, seed), 1 - ALPHA))
-            res = {"t": t, "crit": crit, "dc": dc}
+            res = {"t": t, "crit": crit, "dc": dc, "n": np.isfinite(dc).sum(axis=-1)}
             if fam == "main":
                 res["departure"] = departure(t, crit, leads)
                 if arm == "case" and n_boot:
                     res["boot"] = boot_departure(dc, crit, leads, n_boot, seed)
             out[(fam, arm)] = res
+    out["far_cohort"] = int(fixed.sum())
     return out
 
 
@@ -163,11 +182,11 @@ def verdicts(res, names):
         if np.isnan(dep):
             verdict = "no departure shown"
         elif far_flag:
-            verdict = "far-lead difference: matching not good enough, not interpreted"
+            verdict = "departure not attributable to the loss (far-lead difference)"
         elif np.isfinite(pdep):
-            verdict = "placebo departs too: not interpreted"
+            verdict = "departure not attributable to the loss (placebo departs)"
         else:
-            verdict = f"departs from {dep:.0f} ms"
+            verdict = f"first detectable departure {dep:.0f} ms"
         boot = res[("main", "case")].get("boot")
         lo = hi = np.nan
         if boot is not None and np.isfinite(dep):
@@ -186,7 +205,7 @@ ONSET_MS, PRECURSOR, DRIFT = 120.0, 1.0, 0.3
 SYN_SEEDS = range(20261207, 20261227)
 
 
-def synthetic(family, seed, n_clusters=600):
+def synthetic(family, seed, n_clusters=600, onset=None, amplitude=PRECURSOR, shape="linear", phi=0.95):
     """(collected, triplets, true onset or None): triplets in programme clusters; signal 0 carries the precursor
     (P, PD), signal 1 the shot-order drift (D, PD). Each shot: the cluster's programme trajectory plus an AR(1)
     noise process (coefficient 0.95 per 5 ms step, unit variance); 5% of values missing."""
@@ -201,18 +220,20 @@ def synthetic(family, seed, n_clusters=600):
     noise = np.empty_like(e)
     noise[..., 0] = e[..., 0]
     for k in range(1, n_t):
-        noise[..., k] = 0.95 * noise[..., k - 1] + np.sqrt(1 - 0.95 ** 2) * e[..., k]
+        noise[..., k] = phi * noise[..., k - 1] + np.sqrt(1 - phi ** 2) * e[..., k]
     v = programme[:, None] + noise  # (triplet, order 0=K2 1=K1 2=L, signal, time)
     if family in ("D", "PD"):
         v[:, :, 1, :] += DRIFT * np.arange(3)[None, :, None]
+    onset = ONSET_MS if onset is None else onset
     if family in ("P", "PD"):
-        v[:, 2, 0, :] += PRECURSOR * np.clip(1 - lead_grid / ONSET_MS, 0, None)
+        ramp = np.clip(1 - lead_grid / onset, 0, None) if shape == "linear" else (lead_grid < onset).astype(float)
+        v[:, 2, 0, :] += amplitude * ramp
     v[rng.random(v.shape) < 0.05] = np.nan
     offsets = rng.uniform(0, STEP_MS, n_trip)
     collected = [(None, lead_grid + offsets[j], (v[j, 2] - v[j, 1]).T, (v[j, 1] - v[j, 0]).T) for j in range(n_trip)]
     triplets = pd.DataFrame({"shot_id": 3 * np.arange(n_trip) + 2, "k1": 3 * np.arange(n_trip) + 1,
                              "k2": 3 * np.arange(n_trip), "cluster": cluster})
-    return collected, triplets, (ONSET_MS if family in ("P", "PD") else None)
+    return collected, triplets, (onset if family in ("P", "PD") else None)
 
 
 def synthetic_run(family, seed, n_flips=500, n_clusters=600):
@@ -253,6 +274,40 @@ def synthetic_rules(table):
     return out, lines
 
 
+BIAS_GRID = {"onset_ms": (60.0, 120.0, 240.0), "amplitude": (0.5, 1.0, 2.0), "shape": ("linear", "step"),
+             "phi": (0.9, 0.95)}
+BIAS_SEEDS = range(20261301, 20261306)
+
+
+def run_bias_grid(n_flips=300):
+    """Descriptive (amendment 1): first detectable departure minus true onset of the planted precursor over onset x
+    amplitude x shape x noise persistence, five runs each. No pass rule."""
+    import itertools
+    rows = []
+    for onset, amp, shape, phi in itertools.product(*BIAS_GRID.values()):
+        for seed in BIAS_SEEDS:
+            collected, triplets, _ = synthetic("P", seed, onset=onset, amplitude=amp, shape=shape, phi=phi)
+            res = analyse(collected, triplets["cluster"].to_numpy(), SYN_SIGNALS, n_flips=n_flips, n_boot=0, seed=seed)
+            dep = res[("main", "case")]["departure"][0][0]
+            rows.append({"onset_ms": onset, "amplitude": amp, "shape": shape, "phi": phi, "seed": seed,
+                         "departure_ms": dep, "bias_ms": dep - onset})
+        print(f"bias grid {onset} {amp} {shape} {phi} done", flush=True)
+    table = pd.DataFrame(rows)
+    g = table.groupby(["shape", "phi", "onset_ms", "amplitude"]).agg(
+        detected=("departure_ms", lambda x: int(x.notna().sum())), bias_median=("bias_ms", "median"),
+        bias_min=("bias_ms", "min"), bias_max=("bias_ms", "max")).reset_index()
+    lines = ["Twin divergence, bias grid (descriptive, amendment 1): first detectable departure minus planted onset, "
+             "5 runs per condition; main leads stop at 300 ms, so onsets beyond 300 ms are capped there.", ""]
+    for _, r in g.iterrows():
+        lines.append(f"  {r['shape']:<6} phi {r['phi']:.2f} onset {r['onset_ms']:.0f} ms amplitude {r['amplitude']:.1f}: "
+                     f"detected {r['detected']}/5; bias median {r['bias_median']:+.0f} ms "
+                     f"({r['bias_min']:+.0f} to {r['bias_max']:+.0f})")
+    early = table["bias_ms"] > STEP_MS * 2
+    lines += ["", f"Departures more than 10 ms earlier than the planted onset: {int(early.sum())} of "
+              f"{int(table['departure_ms'].notna().sum())} detected runs."]
+    return "\n".join(lines), table
+
+
 def run_synthetic():
     rows = []
     for fam in SYN_FAMILIES:
@@ -285,7 +340,47 @@ def mast_inputs():
     collected = td.collect(triplets, by, t_loss, t_start)
     kept = pd.DataFrame([r._asdict() for r, *_ in collected])
     campaign = shots.set_index("shot_id")["campaign"].to_dict() if "campaign" in shots else {}
-    return collected, kept, campaign
+    return collected, kept, campaign, t_loss
+
+
+EFIT_SIGNALS = ("q95", "li", "betan", "kappa", "zmag")
+
+
+def efit_mask(collected, kept, t_loss, times, names):
+    """(family, arm) -> keep-mask (signals, leads, triplets) for the EFIT secondary (amendment 1): EFIT signals only,
+    at cells where both shots of the difference had a converged reconstruction available in the 20 ms window.
+    times: {shot: sorted available times of converged reconstructions}."""
+    def has(shot, t):
+        a = times.get(int(shot))
+        return a is not None and bool(((a > t - 0.020 + 1e-9) & (a <= t + 1e-9)).any())
+
+    rows = np.array([n in EFIT_SIGNALS for n in names])
+    out = {}
+    for fam, leads in (("main", MAIN_LEADS), ("far", FAR_LEADS)):
+        case = np.zeros((len(names), len(leads), len(collected)), dtype=bool)
+        ctrl = np.zeros_like(case)
+        for j, ((_, lead_ms, _, _), (_, r)) in enumerate(zip(collected, kept.iterrows())):
+            lead_ms = np.asarray(lead_ms, dtype=float)
+            tq = float(t_loss.get(int(r["shot_id"]), np.nan))
+            for i, h in enumerate(leads):
+                hit = np.where((lead_ms >= h - 1e-6) & (lead_ms < h + STEP_MS - 1e-6))[0]
+                if not len(hit) or not np.isfinite(tq):
+                    continue
+                t = tq - lead_ms[hit[-1]] / 1000
+                l_, k1, k2 = has(r["shot_id"], t), has(r["k1"], t), has(r["k2"], t)
+                case[rows, i, j] = l_ and k1
+                ctrl[rows, i, j] = k1 and k2
+        out[(fam, "case")], out[(fam, "placebo")] = case, ctrl
+    return out
+
+
+def counts_line(res, names):
+    n = res[("main", "case")]["n"]
+    picks = [MAIN_LEADS.index(h) for h in (10, 100, 200, 300)]
+    lo = {h: int(np.min(n[:, i])) for h, i in zip((10, 100, 200, 300), picks)}
+    hi = {h: int(np.max(n[:, i])) for h, i in zip((10, 100, 200, 300), picks)}
+    return ("  clusters per cell (min-max over signals): " + ", ".join(f"{h} ms {lo[h]}-{hi[h]}" for h in lo) +
+            f"; far family on a fixed cohort of {res['far_cohort']:,} triplets covering 500, 750 and 1000 ms")
 
 
 def map_text(label, res, table, names):
@@ -301,15 +396,17 @@ def map_text(label, res, table, names):
 
 
 def run_mast():
-    collected, kept, campaign = mast_inputs()
+    collected, kept, campaign, t_loss = mast_inputs()
     names = list(td.SIGNALS)
     cluster = clusters(kept)
     res = analyse(collected, cluster, len(names))
     table = verdicts(res, names)
-    lines = ["Calibrated twin divergence map on MAST (docs/preregistration_twin_divergence.md). Case L - K1, placebo "
-             "K1 - K2; max-T over 19 signals x 30 leads (10-300 ms); far leads 500, 750, 1000 ms. No model.",
-             f"Triplets with shared windows: {len(collected):,}.", ""]
+    lines = ["Calibrated twin divergence map on MAST (docs/preregistration_twin_divergence.md, with amendment 1). Case "
+             "L - K1, placebo K1 - K2; max-T over 19 signals x 30 leads (10-300 ms); far leads 500, 750, 1000 ms on a "
+             "fixed cohort. First detectable departure = a conservative lower bound (late by 20-40 ms in the "
+             "validation), not an onset. No model.", f"Triplets with shared windows: {len(collected):,}.", ""]
     lines += map_text("all campaigns (primary)", res, table, names)
+    lines.append(counts_line(res, names))
     folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
     os.makedirs(folder, exist_ok=True)
     table.to_csv(os.path.join(folder, "departures.csv"), index=False)
@@ -327,6 +424,18 @@ def run_mast():
         sub = [collected[i] for i in idx]
         r = analyse(sub, clusters(kept.iloc[idx]), len(names), n_boot=0)
         lines += map_text(f"campaign {c} ({len(idx):,} triplets)", r, verdicts(r, names), names)
+    from scripts import mast_source_audit as msa
+    if os.path.exists(msa.table_path()):
+        et = pd.read_parquet(msa.table_path())
+        et = et[et["converged"].astype(bool)]
+        times = {int(k): np.sort(g["time"].to_numpy(dtype=float)) + config.EFIT_DELAY_MS / 1000
+                 for k, g in et.groupby("shot_id")}
+        r = analyse(collected, cluster, len(names), n_boot=0, mask=efit_mask(collected, kept, t_loss, times, names))
+        v = verdicts(r, names)
+        lines += ["", "SECONDARY: EFIT signals only where both shots had a converged reconstruction in the window"]
+        lines += map_text("all campaigns, EFIT both-reconstructed", r, v[v["signal"].isin(EFIT_SIGNALS)], names)
+    else:
+        lines += ["", "SECONDARY EFIT both-reconstructed: not run (no level-1 times)"]
     dc = res[("main", "case")]["dc"]
     with np.errstate(invalid="ignore"):
         share = np.nanmean(np.where(np.isfinite(dc), (dc > 0).astype(float), np.nan), axis=-1)
@@ -339,7 +448,11 @@ def run_mast():
 def main():
     folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
     os.makedirs(folder, exist_ok=True)
-    if "--synthetic" in sys.argv:
+    if "--bias-grid" in sys.argv:
+        out, table = run_bias_grid()
+        table.to_csv(os.path.join(folder, "bias_grid.csv"), index=False)
+        name, title = "bias_grid.txt", "Twin divergence, bias grid"
+    elif "--synthetic" in sys.argv:
         out, table = run_synthetic()
         table.to_csv(os.path.join(folder, "synthetic_runs.csv"), index=False)
         name, title = "synthetic.txt", "Twin divergence, synthetic validation"

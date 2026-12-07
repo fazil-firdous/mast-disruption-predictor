@@ -82,3 +82,28 @@ again on new seeds before any MAST run.
 
 The same map per campaign (M5-M9) on that campaign's triplets; the sign test (share of clusters with d_c > 0) at each
 cell; the map with the original (uncorrected) saddle feature.
+
+## Changes after the first result
+
+### Amendment 1 (2026-12-07, after an outside review of the design and the synthetic validation; before any MAST statistic)
+
+The synthetic validation had passed (all four families, 20/20; departure late by 20-40 ms, never early). A first MAST
+run was started and stopped during its synthetic stage, before any MAST statistic was computed. Changes:
+
+- **Far family on a fixed cohort.** The far family uses only triplets whose common bins cover all of 500, 750 and
+  1000 ms, so a cohort that changes with lead cannot create a far-lead difference. It remains its own max-T family;
+  any significant far cell marks that signal as below. The number of clusters per cell is reported.
+- **Wording, fixed now.** A signal that departs and passes the far and placebo checks: "first detectable departure h
+  ms". A signal that departs but is flagged by the far family or the placebo: "departure not attributable to the loss"
+  (with which check flagged it); it stays in the table and figure with a distinct marker and is not used for any
+  horizon claim. A signal without departure: "no departure shown".
+- **What the departure lead is.** It is a first detectable departure, a conservative lower bound on how early the
+  difference is detectable, not an onset estimate. The validation bias is reported and never subtracted.
+- **Cluster summary and weighting.** A cluster's value at a cell is the unweighted mean of its triplets' differences
+  there; every cluster with a value counts once in the median, whatever its size.
+- **Bias grid (descriptive, synthetic).** `--bias-grid`: onset 60/120/240 ms x amplitude 0.5/1/2 x shape (linear ramp,
+  step) x noise persistence 0.90/0.95, five runs each; the bias range is reported, no pass rule. If it is not within
+  about 20-40 ms, the departure lead is described as a detectability limit only.
+- **Secondary, EFIT signals.** The map for q95, li, beta_N, elongation and axis height restricted to cells where both
+  shots of the difference had a converged level-1 reconstruction available in the 20 ms window (level-1 times of the
+  source audit), to separate reconstruction schedule from values. Not confirmatory.
