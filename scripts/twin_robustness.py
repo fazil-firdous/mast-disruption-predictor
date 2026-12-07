@@ -88,6 +88,8 @@ def main():
     from src import extras
     folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
     primary = pd.read_csv(os.path.join(folder, "departures.csv"))
+    primary["verdict"] = [tv.unmatched_input(n, v) for n, v in zip(primary["signal"], primary["verdict"])]
+    primary["interpreted"] = primary["verdict"].str.startswith("first detectable")  # amendment 9, also for older runs
     collected, kept, _, t_loss = tv.mast_inputs()
     names = list(td.SIGNALS)
     cluster = tv.clusters(kept)

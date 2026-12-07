@@ -85,3 +85,10 @@ def test_low_power_label_amendment_4():
     assert tv.low_power(-1.01) == "low power (skewed)"
     assert tv.low_power(0.9) == ""
     assert tv.low_power(float("nan")) == ""
+
+
+def test_unmatched_input_amendment_9():
+    assert tv.unmatched_input("pnbi", "first detectable departure 40 ms") == (
+        "departure in an unmatched input with a pre-existing imbalance (40 ms)")
+    assert tv.unmatched_input("prad", "first detectable departure 40 ms") == "first detectable departure 40 ms"
+    assert tv.unmatched_input("pnbi", "no departure shown") == "no departure shown"

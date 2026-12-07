@@ -226,6 +226,7 @@ def verdicts(res, names, leads=MAIN_LEADS):
             verdict = "departure not attributable to the loss (skewed signal; sign test does not agree)"
         else:
             verdict = f"first detectable departure {dep:.0f} ms"
+        verdict = unmatched_input(name, verdict)
         boot = res[("main", "case")].get("boot")
         lo = hi = np.nan
         if boot is not None and np.isfinite(dep):
@@ -236,6 +237,16 @@ def verdicts(res, names, leads=MAIN_LEADS):
                      "interpreted": verdict.startswith("first detectable"), "verdict": verdict,
                      "power_note": low_power(skew)})
     return pd.DataFrame(rows)
+
+
+UNMATCHED_IMBALANCED = ("pnbi",)  # amendment 9: beam power, unmatched, higher in L than in K1 before the loss
+
+
+def unmatched_input(name, verdict):
+    """Amendment 9: an interpreted departure of an unmatched input with a pre-existing imbalance is not interpreted."""
+    if name in UNMATCHED_IMBALANCED and verdict.startswith("first detectable"):
+        return f"departure in an unmatched input with a pre-existing imbalance ({verdict.split(' ', 3)[-1]})"
+    return verdict
 
 
 def low_power(skew):
