@@ -21,7 +21,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from src import config
+from src import config, notify
 
 BLUE, RED, MID, NA, INK, MUTED = "#257de0", "#ec4647", "#efefef", "#d9d9d9", "#1f1f1f", "#6b6b6b"
 SECONDARIES = (("C", "cell-matched"), ("G", "gap-matched"), ("B", "beam-matched"))
@@ -125,7 +125,9 @@ def draw(folder):
 def main():
     folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
     draw(folder)
-    print("wrote", os.path.join(folder, "figure_map.png"))
+    path = os.path.join(folder, "figure_map.png")
+    print("wrote", path)
+    notify.send_file(path, "Twin divergence, Figure 1 (primary map)")
 
 
 if __name__ == "__main__":
