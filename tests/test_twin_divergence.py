@@ -1,0 +1,49 @@
+import numpy as np
+import pandas as pd
+
+from scripts import twin_divergence as tv
+
+
+def test_clusters_join_shared_shots():
+    t = pd.DataFrame({"shot_id": [10, 20, 30], "k1": [9, 19, 29], "k2": [8, 9, 27]})
+    c = tv.clusters(t)
+    assert c[0] == c[1] and c[2] != c[0]
+
+
+def test_cells_pick_the_bin_in_lead_window():
+    leads = np.array([25.0, 20.0, 15.0, 10.0, 5.0])
+    case = np.arange(5, dtype=float)[:, None] * np.ones((1, 2))
+    ctrl = -case
+    a, b = tv.cells([(None, leads, case, ctrl)], (10, 20), 2)
+    assert a[0, 0, 0] == 3 and a[0, 1, 0] == 1 and b[1, 1, 0] == -1
+    a, _ = tv.cells([(None, leads + 7, case, ctrl)], (10,), 2)  # leads 32..12: bin 12 is in [10, 15)
+    assert a[0, 0, 0] == 4
+
+
+def test_cluster_values_average_within_cluster():
+    diff = np.array([[[1.0, 3.0, np.nan, 5.0]]])
+    dc = tv.cluster_values(diff, np.array([0, 0, 1, 2]))
+    assert dc[0, 0, 0] == 2 and np.isnan(dc[0, 0, 1]) and dc[0, 0, 2] == 5
+
+
+def test_departure_is_an_anchored_persistent_run():
+    t = np.array([[5.0, 4.0, 3.5, 1.0, 6.0], [1.0, 5.0, 5.0, 5.0, 5.0], [5.0, -5.0, 5.0, 5.0, 5.0]])
+    d = tv.departure(t, 3.0, (10, 20, 30, 40, 50))
+    assert d[0] == (30.0, 1) and np.isnan(d[1][0]) and d[2] == (10.0, 1)
+
+
+def test_null_flip_threshold_is_sane():
+    rng = np.random.default_rng(0)
+    dc = rng.normal(0, 1, (3, 4, 200))
+    null = tv.max_t_null(dc, n_flips=200)
+    crit = np.quantile(null, 0.95)
+    assert 2.0 < crit < 4.5
+
+
+def test_synthetic_families_behave():
+    p = tv.synthetic_run("P", 3, n_flips=200, n_clusters=400)
+    assert np.isfinite(p.loc[p["signal"] == "s0", "departure_ms"].item())
+    assert p.loc[p["signal"] == "s0", "departure_ms"].item() <= tv.ONSET_MS + 10
+    d = tv.synthetic_run("D", 3, n_flips=200, n_clusters=400)
+    row = d[d["signal"] == "s1"].iloc[0]
+    assert row["far_flag"] or np.isfinite(row["placebo_departure_ms"])
