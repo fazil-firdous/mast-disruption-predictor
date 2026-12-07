@@ -382,7 +382,7 @@ def run_synthetic():
             print(f"{fam} {seed} done", flush=True)
     table = pd.concat(rows, ignore_index=True)
     ok, lines = synthetic_rules(table)
-    text = "\n".join(["Twin divergence, synthetic validation (docs/preregistration_twin_divergence.md, amendments 1-2): 20 runs "
+    text = "\n".join(["Twin divergence, synthetic validation (docs/preregistration_twin_divergence.md, amendments 1-3): 20 runs "
                       "per family, 600 clusters, 500 flips per run; onset 120 ms; L = late-time order drift, S = skewed "
                       "zero-median bursts.", ""] + lines +
                      ["", f"Overall: {'PASS' if all(ok.values()) else 'FAIL'}"])
