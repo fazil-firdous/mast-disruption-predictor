@@ -52,6 +52,19 @@ def table(frame):
     return lines, pd.DataFrame(rows)
 
 
+def rank_sum_line(frame):
+    """Amendment 8: loss time, map group against the rest (two-sided rank-sum test), descriptive."""
+    from scipy.stats import mannwhitneyu
+    a = frame.loc[frame["group"] == ORDER[0], "t_quench"].astype(float).dropna()
+    b = frame.loc[frame["group"] != ORDER[0], "t_quench"].astype(float).dropna()
+    if not len(a) or not len(b):
+        return "  loss time, map group against the rest: n/a"
+    u = mannwhitneyu(a, b, alternative="two-sided")
+    return (f"  loss time, map group against the rest: medians {a.median():.3f} s and {b.median():.3f} s; rank-sum "
+            f"p = {u.pvalue:.2g}; P(map later) = {u.statistic / (len(a) * len(b)):.3f} (descriptive; matching over a "
+            "long common time can favour programmes with later losses)")
+
+
 def gaps(triplets):
     a = (triplets["shot_id"] - triplets["k1"]).to_numpy(dtype=float)
     b = (triplets["k1"] - triplets["k2"]).to_numpy(dtype=float)
@@ -76,7 +89,7 @@ def main():
     lost["recorded"] = lost["shot_id"].map(group).eq("recorded")
     lost["prog_peak"] = [prog_peak(s) for s in lost["shot_id"]]
     camp = lost["campaign"].astype(str)
-    lines = ["Twin divergence population (docs/preregistration_twin_divergence.md, amendment 5; descriptive).",
+    lines = ["Twin divergence population (docs/preregistration_twin_divergence.md, amendments 5 and 8; descriptive). The groups are described as similar on these variables, not as representative.",
              f"Lost in the flat-top (recorded or candidate): {len(lost):,}; of these in campaigns M5-M9 "
              f"{camp.isin(['M5', 'M6', 'M7', 'M8', 'M9']).sum():,}, campaign unknown {(~camp.str.startswith('M')).sum():,}"
              " (the landmark and horizon studies use M5-M9 discharges with a window before the loss).",
@@ -84,7 +97,7 @@ def main():
              f"{lost['shot_id'].isin(twins['shot_id']).sum():,}; with two (triplets of the map): {len(triplets):,}.",
              "", "By group:"]
     body, frame = table(lost)
-    lines += body + ["", "Triplets:"] + gaps(triplets)
+    lines += body + [rank_sum_line(lost), "", "Triplets:"] + gaps(triplets)
     folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
     os.makedirs(folder, exist_ok=True)
     frame.to_csv(os.path.join(folder, "population.csv"), index=False)

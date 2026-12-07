@@ -229,3 +229,33 @@ run was started and stopped during its synthetic stage, before any MAST statisti
   nested cohorts, so power differs).
 - **Paper wording.** "Matched on the programmed plasma current"; the unmatched variables are listed, with the
   balance table.
+
+### Amendment 8 (2026-12-07, after an eighth outside review; before any MAST statistic was seen; the MAST run started after amendment 3 may already be computing, but none of its output had been looked at)
+
+- **Primary and secondaries (reading rule, fixed now).** Only the primary map (window 30, all cells) can produce an
+  interpreted departure ("first detectable departure h ms"). A secondary can only qualify it, never create one: an
+  interpreted departure is "robust" if the same signal also departs with the same sign in both the cell-matched map
+  (amendment 7) and the gap-matched map (amendment 3), "not robust" if it does not depart with that sign in either
+  of them, and "robustness not evaluable" if a secondary has too few clusters at the leads of the run. No secondary
+  upgrades a signal that is not interpreted in the primary map, and no family-wise control is claimed across maps.
+  Windows 15 and 60, per-campaign and EFIT maps are reported with their own readings (amendments 1, 6, 7) and do not
+  change the primary classification.
+- **Placebo first, for every map.** For each map (primary and every secondary): the placebo's signals departing at
+  that map's case critical value, out of 19, with a Clopper-Pearson interval, and significant cells out of evaluable
+  cells. Reported before the map. A signal whose placebo departs is not interpreted in that map (as before).
+- **Gap split (descriptive).** The map on triplets with both gaps at most 2 shots against the rest; departure leads
+  with bootstrap intervals, cluster counts. It shows whether a departure depends on distance in shot order; it does
+  not change the classification.
+- **Population wording.** The three groups are described as "similar on these variables", not "representative";
+  loss-time quartiles by group and a rank-sum comparison (map group against the rest) are reported, with the note
+  that matching over a long common time can favour programmes with later losses. With median gaps of 2 shots most
+  triplets are adjacent or near-adjacent shots, which limits shot-order drift; stated as such.
+- **Matching interval, one statement for the paper.** The programme RMS runs over the whole common time of the two
+  programmes up to the earlier loss time (normally L's, since kept shots end without a loss); 50 ms is only the
+  minimum common time required. Both K1 and K2 are matched to L this way, and the placebo K1 - K2 is evaluated on
+  L's loss time.
+- **Record of the run.** The results entry lists the commit of the first MAST run, the seeds, and the SHA-256 of
+  every output file, and keeps the cluster-level differences.
+- **A null result is a result.** On signals without the "low power (skewed)" label a map without interpreted
+  departures is informative (the precursor family was interpreted in 20 of 20 validation runs); on labelled
+  signals it is not (6 of 20). The results section is written so that either outcome reads correctly.
