@@ -1,4 +1,4 @@
-"""Twin divergence, amendment 8 (docs/preregistration_twin_divergence.md): run after the primary map
+"""Twin divergence, amendments 8-9 (docs/preregistration_twin_divergence.md): run after the primary map
 (scripts/twin_divergence.py), it classifies each interpreted departure as robust or not from the cell-matched and
 gap-matched maps, reports the placebo's false-departure rate for every map first, the gap split, and the SHA-256 of
 the output files.
@@ -38,26 +38,32 @@ def placebo_rate(res, names):
 
 
 def departs_with(table, res, name, sign, dep):
-    """'yes', 'no' or 'not evaluable' for one signal in a secondary map (amendment 8)."""
-    r = table.set_index("signal").loc[name]
-    if np.isfinite(r["departure_ms"]) and r["sign"] == sign:
-        return "yes"
+    """(answer, own lead) for one signal in a secondary map (amendment 9): 'yes' if the secondary rejects under its own
+    max-T at the primary's lead dep with the same sign; else 'not evaluable' if fewer than MIN_CLUSTERS clusters at any
+    lead of the primary's run; else 'no'. own lead: the secondary's own first detectable departure (NaN if none)."""
     i = list(table["signal"]).index(name)
-    run = [k for k, h in enumerate(tv.MAIN_LEADS) if h <= dep]
+    own = float(table.set_index("signal").loc[name, "departure_ms"])
+    k = tv.MAIN_LEADS.index(int(round(dep)))
+    t, crit = res[("main", "case")]["t"][i, k], res[("main", "case")]["crit"]
+    if np.isfinite(t) and abs(t) > crit and np.sign(t) == sign:
+        return "yes", own
+    run = [j for j, h in enumerate(tv.MAIN_LEADS) if h <= dep]
     n = res[("main", "case")]["n"][i]
-    return "not evaluable" if any(n[k] < tv.MIN_CLUSTERS for k in run) else "no"
+    return ("not evaluable" if any(n[j] < tv.MIN_CLUSTERS for j in run) else "no"), own
 
 
 def classify(primary, secondaries):
     """primary: departures table; secondaries: {label: (table, res)} -> one row per interpreted signal."""
     rows = []
     for r in primary[primary["interpreted"]].itertuples():
-        found = {lab: departs_with(t, res, r.signal, r.sign, r.departure_ms) for lab, (t, res) in secondaries.items()}
+        got = {lab: departs_with(t, res, r.signal, r.sign, r.departure_ms) for lab, (t, res) in secondaries.items()}
+        found = {lab: v[0] for lab, v in got.items()}
+        own = {f"{lab} own lead": v[1] for lab, v in got.items()}
         vals = set(found.values())
         verdict = ("robust" if vals == {"yes"} else
                    "robustness not evaluable" if "not evaluable" in vals and "no" not in vals else
                    "not robust")
-        rows.append({"signal": r.signal, "departure_ms": r.departure_ms, "sign": r.sign, **found,
+        rows.append({"signal": r.signal, "departure_ms": r.departure_ms, "sign": r.sign, **found, **own,
                      "robustness": verdict})
     return pd.DataFrame(rows)
 
@@ -120,7 +126,8 @@ def main():
         lines.append("  none interpreted in the primary map")
     for _, r in rob.iterrows():
         lines.append(f"  {r['signal']:<9} {r['departure_ms']:.0f} ms ({'+' if r['sign'] > 0 else '-'}): cell-matched "
-                     f"{r['cell-matched']}, gap-matched {r['gap-matched']} -> {r['robustness']}")
+                     f"{r['cell-matched']} (own lead {r['cell-matched own lead']:.0f}), gap-matched {r['gap-matched']} "
+                     f"(own lead {r['gap-matched own lead']:.0f}) -> {r['robustness']}")
     # gap split (descriptive)
     near = gap_groups(kept)
     lines += ["", f"GAP SPLIT (descriptive): both gaps <= {NEAR_GAP} shots against the rest"]

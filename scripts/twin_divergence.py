@@ -583,6 +583,21 @@ def run_mast():
     return "\n".join(lines)
 
 
+def run_stamp():
+    """Amendment 9: start time (UTC) and code commit of the MAST run, printed at once and kept in the output."""
+    import datetime
+    import subprocess
+    try:
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
+                                cwd=os.path.dirname(os.path.abspath(__file__))).stdout.strip() or "unknown"
+    except OSError:
+        commit = "unknown"
+    line = (f"MAST run started {datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')} at "
+            f"commit {commit}")
+    print(line, flush=True)
+    return line
+
+
 def main():
     folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
     os.makedirs(folder, exist_ok=True)
@@ -595,7 +610,9 @@ def main():
         table.to_csv(os.path.join(folder, "synthetic_runs.csv"), index=False)
         name, title = "synthetic.txt", "Twin divergence, synthetic validation"
     else:
+        started = run_stamp()
         out, name, title = run_mast(), "mast.txt", "Twin divergence map, MAST"
+        out = started + "\n" + out
     with open(os.path.join(folder, name), "w") as f:
         f.write(out + "\n")
     print(out)

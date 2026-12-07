@@ -6,10 +6,11 @@ from scripts import twin_robustness as tr
 N = len(tr.tv.MAIN_LEADS)
 
 
-def _res(n_clusters, crit=3.0, placebo_t=None):
-    t = np.zeros((2, N)) if placebo_t is None else placebo_t
-    return {("main", "case"): {"n": np.full((2, N), n_clusters), "crit": crit},
-            ("main", "placebo"): {"t": t}}
+def _res(n_clusters, case_t=0.0, crit=3.0):
+    t = np.zeros((2, N))
+    t[0, :5] = case_t
+    return {("main", "case"): {"n": np.full((2, N), n_clusters), "crit": crit, "t": t},
+            ("main", "placebo"): {"t": np.zeros((2, N))}}
 
 
 def _tab(dep, sign):
@@ -19,15 +20,17 @@ def _tab(dep, sign):
 def test_classify_rules():
     primary = pd.DataFrame({"signal": ["a", "b"], "departure_ms": [50.0, 30.0], "sign": [1, -1],
                             "interpreted": [True, False]})
-    yes = (_tab([40.0, np.nan], [1, 0]), _res(100))
+    yes = (_tab([40.0, np.nan], [1, 0]), _res(100, case_t=4.0))  # rejects at 50 ms (lead index 4)
     no = (_tab([np.nan, np.nan], [0, 0]), _res(100))
     thin = (_tab([np.nan, np.nan], [0, 0]), _res(10))
-    wrong_sign = (_tab([40.0, np.nan], [-1, 0]), _res(100))
+    wrong_sign = (_tab([40.0, np.nan], [-1, 0]), _res(100, case_t=-4.0))
     assert list(tr.classify(primary, {"c": yes, "g": yes})["robustness"]) == ["robust"]
     assert list(tr.classify(primary, {"c": yes, "g": no})["robustness"]) == ["not robust"]
     assert list(tr.classify(primary, {"c": yes, "g": thin})["robustness"]) == ["robustness not evaluable"]
     assert list(tr.classify(primary, {"c": wrong_sign, "g": yes})["robustness"]) == ["not robust"]
     assert len(tr.classify(primary, {"c": yes})) == 1  # b is not interpreted: never upgraded
+    out = tr.classify(primary, {"c": yes, "g": yes})
+    assert out["c own lead"].iloc[0] == 40.0
 
 
 def test_placebo_rate_and_gaps():
