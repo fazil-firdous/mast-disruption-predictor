@@ -504,11 +504,13 @@ def counts_line(res, names):
 def map_text(label, res, table, names):
     lines = [f"== {label}: {res[('main', 'case')]['dc'].shape[-1]:,} clusters; critical |T| main {res[('main', 'case')]['crit']:.2f}"
              f" (placebo {res[('main', 'placebo')]['crit']:.2f}), far {res[('far', 'case')]['crit']:.2f}"]
+    far_ok = np.isfinite(res[("far", "case")]["crit"])  # bug fix: with an empty far cohort the check is not evaluable
     for _, r in table.iterrows():
         dep = "none" if np.isnan(r["departure_ms"]) else (f"{r['departure_ms']:.0f} ms ({'+' if r['sign'] > 0 else '-'}; "
                                                           f"{r['boot_lo']:.0f} to {r['boot_hi']:.0f})")
         pdep = "none" if np.isnan(r["placebo_departure_ms"]) else f"{r['placebo_departure_ms']:.0f} ms"
-        lines.append(f"  {r['signal']:<9} departure {dep}; far {'FLAG' if r['far_flag'] else 'ok'}; placebo {pdep} -> "
+        far = ("FLAG" if r["far_flag"] else "ok") if far_ok else "not evaluable"
+        lines.append(f"  {r['signal']:<9} departure {dep}; far {far}; placebo {pdep} -> "
                      f"{r['verdict']}" + (f" [{r['power_note']}]" if r.get("power_note") else ""))
     return lines
 
