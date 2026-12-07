@@ -87,8 +87,14 @@ def test_low_power_label_amendment_4():
     assert tv.low_power(float("nan")) == ""
 
 
-def test_unmatched_input_amendment_9():
-    assert tv.unmatched_input("pnbi", "first detectable departure 40 ms") == (
-        "departure in an unmatched input with a pre-existing imbalance (40 ms)")
-    assert tv.unmatched_input("prad", "first detectable departure 40 ms") == "first detectable departure 40 ms"
-    assert tv.unmatched_input("pnbi", "no departure shown") == "no departure shown"
+def test_unmatched_input_amendments_9_10(tmp_path):
+    assert tv.unmatched_input("pnbi", "first detectable departure 40 ms", {"pnbi"}) == (
+        "unmatched input imbalanced over the whole common time (40 ms)")
+    assert tv.unmatched_input("prad", "first detectable departure 40 ms", {"pnbi"}) == "first detectable departure 40 ms"
+    assert tv.unmatched_input("pnbi", "no departure shown", {"pnbi"}) == "no departure shown"
+    assert tv.imbalanced_inputs(str(tmp_path / "missing.csv")) == {"pnbi"}
+    path = tmp_path / "balance.csv"
+    pd.DataFrame({"variable": ["beam power (window means)", "beam power (window means)",
+                               "solenoid current (window means)"],
+                  "arm": ["case L-K1", "placebo K1-K2", "case L-K1"], "std_diff": [0.05, 0.5, -0.2]}).to_csv(path)
+    assert tv.imbalanced_inputs(str(path)) == {"sol"}
