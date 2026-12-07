@@ -173,11 +173,46 @@ def analyse(collected, cluster, n_signals, n_flips=N_FLIPS, n_boot=N_BOOT, seed=
     return out
 
 
-def verdicts(res, names):
-    """Per signal: departure lead, sign, far flag, placebo departure, and the protocol's verdict."""
+SKEW_LIMIT = 1.0  # amendment 3: |skewness| of the placebo's standardised cluster values above this -> sign-test check
+
+
+def placebo_skew(res, i):
+    """Sample skewness of signal i's placebo cluster values over the main leads, each lead standardised by its MAD."""
+    dc = res[("main", "placebo")]["dc"][i]
+    vals = []
+    for row in dc:
+        x = row[np.isfinite(row)]
+        if len(x) >= MIN_CLUSTERS:
+            sc = MAD * np.median(np.abs(x))
+            if sc > 0:
+                vals.append(x / sc)
+    if not vals:
+        return np.nan
+    x = np.concatenate(vals)
+    sd = x.std()
+    return float(np.mean((x - x.mean()) ** 3) / sd ** 3) if sd > 0 else np.nan
+
+
+def sign_agrees(dc_row, sign):
+    """Two-sided exact sign test on one cell's cluster values: significant at 5% in the direction of sign."""
+    from scipy.stats import binomtest
+    x = dc_row[np.isfinite(dc_row) & (dc_row != 0)]
+    if len(x) < MIN_CLUSTERS:
+        return False
+    k = int((x > 0).sum())
+    return binomtest(k, len(x)).pvalue < 0.05 and np.sign(k / len(x) - 0.5) == sign
+
+
+def verdicts(res, names, leads=MAIN_LEADS):
+    """Per signal: departure lead, sign, far flag, placebo departure, skew check, and the protocol's verdict."""
     rows = []
     for i, name in enumerate(names):
         dep, sign = res[("main", "case")]["departure"][i]
+        skew = placebo_skew(res, i)
+        sign_ok = True
+        if np.isfinite(dep) and np.isfinite(skew) and abs(skew) > SKEW_LIMIT:
+            run = [k for k, h in enumerate(leads) if h <= dep]
+            sign_ok = all(sign_agrees(res[("main", "case")]["dc"][i, k], sign) for k in run)
         far = res[("far", "case")]
         far_flag = bool(np.any(np.abs(far["t"][i]) > far["crit"]))
         pdep, _ = res[("main", "placebo")]["departure"][i]
@@ -187,6 +222,8 @@ def verdicts(res, names):
             verdict = "departure not attributable to the loss (far-lead difference)"
         elif np.isfinite(pdep):
             verdict = "departure not attributable to the loss (placebo departs)"
+        elif not sign_ok:
+            verdict = "departure not attributable to the loss (skewed signal; sign test does not agree)"
         else:
             verdict = f"first detectable departure {dep:.0f} ms"
         boot = res[("main", "case")].get("boot")
@@ -195,13 +232,14 @@ def verdicts(res, names):
             b = np.nan_to_num(boot[i], nan=0.0)
             lo, hi = np.percentile(b, [2.5, 97.5])
         rows.append({"signal": name, "departure_ms": dep, "sign": sign, "boot_lo": lo, "boot_hi": hi,
-                     "far_flag": far_flag, "placebo_departure_ms": pdep, "verdict": verdict})
+                     "far_flag": far_flag, "placebo_departure_ms": pdep, "placebo_skew": skew, "sign_ok": sign_ok,
+                     "interpreted": verdict.startswith("first detectable"), "verdict": verdict})
     return pd.DataFrame(rows)
 
 
 # ---------------------------------------------------------------- synthetic validation
 
-SYN_FAMILIES = ("N", "P", "D", "PD", "L", "S")  # L and S added by amendment 2
+SYN_FAMILIES = ("N", "P", "D", "PD", "L", "S", "SP")  # L, S: amendment 2; SP: amendment 3 (descriptive)
 T_LATE_S, LATE_RAMP_S = 0.25, 0.10  # L: an order drift that appears only after this absolute time
 BURST_SCALE = (0.0, 0.5, 1.0)  # S: skewed zero-median bursts, by shot order (K2, K1, L)
 SYN_SIGNALS = 5
@@ -231,21 +269,21 @@ def synthetic(family, seed, n_clusters=600, onset=None, amplitude=PRECURSOR, sha
         absolute = t_loss[:, None] - lead_grid[None, :] / 1000
         late = np.clip((absolute - T_LATE_S) / LATE_RAMP_S, 0, 1)
         v[:, :, 2, :] += DRIFT * np.arange(3)[None, :, None] * late[:, None, :]
-    if family == "S":
+    if family in ("S", "SP"):
         bursts = np.exp(rng.normal(0, 1, (n_trip, 3, 2, n_t))) - 1.0  # median 0, positive skew
         v[:, :, 2:4, :] += bursts * np.array(BURST_SCALE)[None, :, None, None]
     if family in ("D", "PD"):
         v[:, :, 1, :] += DRIFT * np.arange(3)[None, :, None]
     onset = ONSET_MS if onset is None else onset
-    if family in ("P", "PD"):
+    if family in ("P", "PD", "SP"):
         ramp = np.clip(1 - lead_grid / onset, 0, None) if shape == "linear" else (lead_grid < onset).astype(float)
-        v[:, 2, 0, :] += amplitude * ramp
+        v[:, 2, 2 if family == "SP" else 0, :] += amplitude * ramp
     v[rng.random(v.shape) < 0.05] = np.nan
     offsets = rng.uniform(0, STEP_MS, n_trip)
     collected = [(None, lead_grid + offsets[j], (v[j, 2] - v[j, 1]).T, (v[j, 1] - v[j, 0]).T) for j in range(n_trip)]
     triplets = pd.DataFrame({"shot_id": 3 * np.arange(n_trip) + 2, "k1": 3 * np.arange(n_trip) + 1,
                              "k2": 3 * np.arange(n_trip), "cluster": cluster})
-    return collected, triplets, (onset if family in ("P", "PD") else None)
+    return collected, triplets, (onset if family in ("P", "PD", "SP") else None)
 
 
 def synthetic_run(family, seed, n_flips=500, n_clusters=600):
@@ -261,19 +299,20 @@ def synthetic_rules(table):
     for fam in SYN_FAMILIES:
         f = table[table["family"] == fam]
         runs = f["seed"].nunique()
-        departs = f["departure_ms"].notna() & ~f["far_flag"] & f["placebo_departure_ms"].isna()
-        other = departs & ~f["signal"].isin(["s0"] if "P" in fam else []) & ~f["signal"].isin(
+        departs = f["interpreted"].astype(bool)
+        other = departs & ~f["signal"].isin(["s0"] if fam in ("P", "PD") else []) & ~f["signal"].isin(
+            ["s2"] if fam == "SP" else []) & ~f["signal"].isin(
             ["s1"] if "D" in fam else []) & ~f["signal"].isin(["s2"] if fam == "L" else [])
         clean = runs - f.loc[other, "seed"].nunique()
         ok = clean >= 18
         msg = f"{fam}: runs with no unexpected departure {clean}/{runs}"
-        if "P" in fam:
+        if fam in ("P", "PD"):
             p = f[f["signal"] == "s0"]
-            hit = int((p["departure_ms"].notna()).sum())
+            hit = int(p["interpreted"].astype(bool).sum())
             early = int((p["departure_ms"] > ONSET_MS + STEP_MS * 2).sum())
             bias = (p["departure_ms"] - ONSET_MS).dropna()
             ok = ok and hit >= 18 and early == 0
-            msg += (f"; precursor departs {hit}/{runs}, above onset + 10 ms {early}; departure minus onset median "
+            msg += (f"; precursor interpreted {hit}/{runs}, above onset + 10 ms {early}; departure minus onset median "
                     f"{bias.median() if len(bias) else np.nan:+.0f} ms (range {bias.min() if len(bias) else np.nan:+.0f}"
                     f" to {bias.max() if len(bias) else np.nan:+.0f})")
         if "D" in fam:
@@ -286,6 +325,11 @@ def synthetic_rules(table):
             flagged = int((d["far_flag"] | d["placebo_departure_ms"].notna()).sum())
             ok = ok and flagged >= 18
             msg += f"; late-time order drift flagged by far family or placebo {flagged}/{runs}"
+        if fam == "SP":
+            p = f[f["signal"] == "s2"]
+            ok = clean >= 18  # descriptive for the precursor: power under skew is reported, no pass rule
+            msg += (f"; precursor on a bursty signal: raw departure {int(p['departure_ms'].notna().sum())}/{runs}, "
+                    f"interpreted {int(p['interpreted'].astype(bool).sum())}/{runs} (descriptive)")
         if fam == "S":
             raw = f[f["signal"].isin(["s2", "s3"])]
             msg += (f"; raw case departures on the bursty signals (before the checks) in "
@@ -454,12 +498,35 @@ def run_mast():
             os.path.join(folder, f"t_main_{arm}.csv"))
         pd.DataFrame(res[("main", arm)]["n"], index=names, columns=MAIN_LEADS).to_csv(
             os.path.join(folder, f"n_clusters_main_{arm}.csv"))
+    from scipy.stats import beta
+    pdep_real = departure(res[("main", "placebo")]["t"], res[("main", "case")]["crit"], MAIN_LEADS)
+    k = sum(np.isfinite(d) for d, _ in pdep_real)
+    lo = beta.ppf(0.025, k, len(names) - k + 1) if k else 0.0
+    hi = beta.ppf(0.975, k + 1, len(names) - k) if k < len(names) else 1.0
+    pt = res[("main", "placebo")]["t"]
+    cells_sig = int(np.sum(np.abs(pt) > res[("main", "case")]["crit"]))
+    cells_ok = int(np.sum(np.isfinite(pt)))
+    lines.append(f"  placebo at the case's critical value: {k} of {len(names)} signals depart (95% {lo:.2f}-{hi:.2f}); "
+                 f"{cells_sig} of {cells_ok} evaluable cells significant; placebo triplets {len(collected):,} in "
+                 f"{cluster.max() + 1:,} clusters")
+    dcs = res[("main", "case")]["dc"]
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        zero = (np.nanmedian(np.abs(dcs), axis=-1) == 0) & (np.isfinite(dcs).sum(axis=-1) >= MIN_CLUSTERS)
+    lines.append("  cells not evaluable because of zero scale: " + (", ".join(
+        f"{n} {int(z)}" for n, z in zip(names, zero.sum(axis=1)) if z) or "none"))
     gap_case = (kept["shot_id"] - kept["k1"]).to_numpy()
     gap_ctrl = (kept["k1"] - kept["k2"]).to_numpy()
     lines.append(f"  shot-number gaps, median (quartiles): L-K1 {np.median(gap_case):.0f} "
                  f"({np.percentile(gap_case, 25):.0f}-{np.percentile(gap_case, 75):.0f}), K1-K2 {np.median(gap_ctrl):.0f} "
                  f"({np.percentile(gap_ctrl, 25):.0f}-{np.percentile(gap_ctrl, 75):.0f}); the lost shot is always the "
                  "later one of its pair, as the kept K1 is of the placebo pair")
+    # secondary (amendment 3): triplets whose two gaps are within a factor of two of each other
+    matched = np.where((gap_case <= 2 * gap_ctrl) & (gap_ctrl <= 2 * gap_case))[0]
+    if len(matched) >= 60:
+        rm = analyse([collected[i] for i in matched], clusters(kept.iloc[matched]), len(names), n_boot=0)
+        lines += [""] + map_text(f"SECONDARY gap-matched triplets ({len(matched):,})", rm, verdicts(rm, names), names)
     # sensitivity (amendment 2): whole blocks of ten consecutive clusters flipped together
     first = pd.Series(kept[["shot_id", "k1", "k2"]].min(axis=1).to_numpy()).groupby(cluster).min()
     order = np.argsort(np.argsort(first.to_numpy()))
