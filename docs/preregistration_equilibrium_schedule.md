@@ -60,3 +60,12 @@ measured reconstruction schedule. Mean over the five seeds, with the range of th
   reconstruction code may converge or be run differently in unusual plasmas), real-time availability, warning time,
   or anything about later campaigns. Values can still encode staleness that S does not capture exactly; S2 is the
   direct measure of it.
+
+## Changes after the first result
+
+### Result (2026-12-07)
+
+Primary (M+S+E over M+S) positive in all five seeds in every band: +0.0047, +0.0056, +0.0097, +0.0035 (200-400 ms,
++0.0017 to +0.0047). Schedule alone over M positive in all seeds only at 100-200 ms (+0.0014). By the fixed reading the
+equilibrium values carry information beyond the machine-side inputs and the measured schedule at every band. Table and
+caveats in NOTES.md 2026-12-07.
