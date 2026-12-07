@@ -201,3 +201,31 @@ run was started and stopped during its synthetic stage, before any MAST statisti
   dates, and the commit of the first MAST run, so the order can be checked.
 - **Label definitions.** The definitions of recorded and candidate discharges are restated in the paper's
   supplement, so the paper does not depend on the label paper's outcome.
+
+### Amendment 7 (2026-12-07, after a seventh outside review; before any MAST statistic was seen; outputs and a label only, no change to the decision rule)
+
+- **Interval of the programme match.** The RMS of the matching rule is computed over the whole common time of the
+  two programmes, from the later first sample (not before t = 0) to the earlier loss time (`twin_check.compare`), so
+  it covers every main and far lead at which both programmes exist. The thresholds (RMS under 10% of the larger
+  peak, peaks within 10%) were fixed in the twin test's protocol (docs/preregistration_v3.md, `twin_check.py` at
+  61737cb) before any twin score was computed; amendment 6 only restates them.
+- **Programme mismatch per cell.** For each triplet and lead bin, the relative mismatch of the programmed current
+  |ref_L - ref_K1| / max(peak ref_L, peak ref_K1) (window means on the triplet's common bins; peaks over those bins),
+  and the same for K1 - K2. Reported per lead (main and far): the share of triplets above 0.10, case and placebo.
+  Secondary map: only cells where both the case and the placebo mismatch are at most 0.10 ("cell-matched"); not
+  confirmatory.
+- **What is not matched, and balance.** The triplets are matched on the programmed plasma current, the campaign and
+  the shot order only. Not matched: toroidal field coil current, shape coil currents (P2, P4, P5), requested density,
+  requested height, gas valve requests, beam power. Balance table (`scripts/twin_balance.py`, descriptive): for case
+  pairs (L, K1) and placebo pairs (K1, K2), both up to L's loss, per variable: the share of pairs where both shots
+  have it, the median relative RMS difference and the shares under 1% and 10% (as in `programme_signals.py`), and the
+  standardised difference of the per-shot mean over the common time (mean of the pair differences over the standard
+  deviation of the per-shot means). Beam power from the 20 ms window means. A case-placebo contrast in balance is
+  reported, not corrected.
+- **Window sensitivity, reading.** Report the clusters at each window and the departure lead with its cluster-bootstrap
+  interval (400 resamples) at each window. A signal is "window-dependent" only if it departs at two windows and the
+  lead at window 15 or 60 lies outside the window-30 interval. A departure present at one window and absent at
+  another is reported with both cluster counts as "not shown at window w", not as window-dependence (the windows are
+  nested cohorts, so power differs).
+- **Paper wording.** "Matched on the programmed plasma current"; the unmatched variables are listed, with the
+  balance table.
