@@ -2512,3 +2512,44 @@ positive at every step, for candidates only into M7; both strata are descriptive
 - Reading: within seen campaigns the diagnostics add risk information; into M8-M9 the full model still ranks better
   than the machine-side model but its probabilities are less well calibrated, which turns the Brier gain negative,
   mostly through candidate discharges. Not tested: whether recalibrating on part of a new campaign restores the gain.
+
+## 2026-12-07 - Landmark MAST, recalibration: the later-campaign loss is removed but no advantage is recovered
+
+`scripts/landmark_mast_recal.py` (amendment 3; specified before computing). F over M per step:
+- Into M7: uncalibrated +0.0040; (A) stopping-block recalibration +0.0072 (+0.0054 to +0.0088); later 80%
+  uncalibrated +0.0023, (B) early-20% recalibration +0.0062 (+0.0043 to +0.0082).
+- Into M8: uncalibrated -0.0036; (A) +0.0002 (-0.0028 to +0.0030); later 80% uncalibrated -0.0071, (B) -0.0112
+  (-0.0152 to -0.0075): recalibrating on the first 20% of M8 made both arms worse calibrated on the rest (reliability
+  M 0.0190, F 0.0322), i.e. the early part of M8 did not represent its later part.
+- Into M9: uncalibrated -0.0047; (A) -0.0026 (-0.0070 to +0.0019); later 80% uncalibrated -0.0055, (B) +0.0025
+  (-0.0018 to +0.0072).
+- **Reading by the fixed rule:** recoverability is not shown: neither (A) nor (B) gives F over M above 0 in both M8
+  and M9. Stopping-block recalibration (A) removes the negative gain (F no worse than M in M8 and M9) without
+  restoring the within-campaign advantage. Recalibration is monotone, so resolution is unchanged by construction.
+
+## 2026-12-07 - Information horizon on MAST: every diagnostic group adds over the machine within 200 ms; beyond 200 ms only equilibrium
+
+`scripts/landmark_mast_horizon.py`, protocol `docs/preregistration_information_horizon.md` (d36ab4c; code 9c85e1b;
+both before the run). Grouped random splits by repeat-programme cluster, seeds 1-3; Brier gain over machine-side
+inputs, mean (min to max); * positive in all three seeds.
+
+| Arm | 10-50 ms | 50-100 ms | 100-200 ms | 200-400 ms |
+|---|---|---|---|---|
+| + magnetics | +0.0020* | +0.0014* | +0.0046* | +0.0005 |
+| + density | +0.0014* | +0.0021* | +0.0023* | +0.0004 |
+| + radiation | +0.0019* | +0.0019* | +0.0017* | -0.0006 |
+| + heating | +0.0015* | +0.0023* | +0.0039* | +0.0005 |
+| + equilibrium | +0.0049* | +0.0057* | +0.0114* | +0.0037* |
+| + current | +0.0026* | +0.0026* | +0.0038* | -0.0003 |
+| all inputs (F) | +0.0067* | +0.0063* | +0.0123* | +0.0017* |
+
+- By the fixed reading: every group carries information beyond the machine-side inputs in the 10-50, 50-100 and
+  100-200 ms bands; at 200-400 ms only the equilibrium group (+0.0037, +0.0017 to +0.0059) and all inputs do.
+  The equilibrium group gives the largest gain in every band, peaking at 100-200 ms; magnetics also peak there.
+- Caveats for the reading: the equilibrium group includes availability flags of the reconstruction, and the source
+  reconstruction schedule was modestly outcome-associated in an earlier MAST check (timing concordance 0.529); the
+  level-2 release is documented to drop or delay some reconstruction slices. Part of the equilibrium gain may
+  therefore come from when reconstructions exist rather than from their values. Gains are not comparable as
+  information content across bands (positive shares differ by band). Within seen campaigns only.
+- Follow-up worth specifying before running: the equilibrium group without its availability flags, and an
+  availability-only arm.

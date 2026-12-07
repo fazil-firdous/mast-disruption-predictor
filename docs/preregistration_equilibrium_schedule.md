@@ -1,0 +1,62 @@
+# Information horizon follow-up: equilibrium values or reconstruction schedule? (protocol)
+
+Written 2026-12-07, after the information-horizon result (docs/preregistration_information_horizon.md; NOTES.md
+2026-12-07) and before any statistic of this study was computed. The git commit that adds this file is its timestamp.
+Changes after the first result go at the bottom with their date.
+
+## Why
+
+In the information-horizon map the equilibrium group (q95, li, beta_N, elongation, magnetic-axis height) gave the
+largest Brier gain over the machine-side inputs in every lead band, and it was the only single group positive in all
+seeds at 200-400 ms. The equilibrium inputs are level-2 values held from each reconstruction (plus EFIT_DELAY_MS) to the
+next, so a window carries two kinds of information: the reconstructed values, and when reconstructions exist (has_*
+flags, missing values before the first slice, values that stay frozen when slices are missing). The native level-1
+schedule was modestly denser and fresher in lost discharges near the loss (NOTES.md 2026-11-14, T = 0.529 for SE1 at
+30 ms). This study separates the two.
+
+## Data
+
+- Cohort, windows, inputs, lead bands and learner exactly as in the information-horizon protocol (lost discharges; 20 ms
+  windows every 5 ms; corrected inputs; bands 10-50, 50-100, 100-200, 200-400 ms; boosting with early stopping on 10%
+  of training discharges).
+- Level-1 `efm` reconstruction times already collected for the source-level audit (DATA_DIR/efit_times/efm_times.parquet,
+  `scripts/mast_source_audit.py`), each taken as available at its time + EFIT_DELAY_MS, as in that audit.
+
+## Schedule features (S), computed at each decision time t from the level-1 times only
+
+- S1: converged reconstructions available in the window (t - 20 ms, t].
+- S2: age at t of the latest available converged reconstruction (missing before the first one).
+- S3: median gap between converged reconstructions available in (t - 100 ms, t] (missing with fewer than two).
+- S4: attempted reconstructions in the window that did not converge.
+- the five has_* flags of the equilibrium signals.
+
+Discharges without a level-1 `efm` group have S1-S4 missing; the learner handles missing values as in every other arm.
+No reconstructed value enters S.
+
+## Arms (all with the machine-side inputs M)
+
+- M; M+E (M plus the equilibrium group, as in the horizon map); M+S (schedule only); M+S+E.
+
+## Splits
+
+Random splits grouped by repeat-programme cluster, 75% of groups train and 25% test, seeds 1-5 (seeds 1-3 are the
+horizon map's splits).
+
+## Primary
+
+Per band, the Brier gain of M+S+E over M+S: what the reconstructed values add beyond the machine-side inputs and the
+measured reconstruction schedule. Mean over the five seeds, with the range of the five.
+
+## Reading (fixed now)
+
+- Primary positive in all five seeds at a band: the equilibrium values carry information beyond the machine-side inputs
+  and the measured schedule at that band.
+- Primary not positive in all five seeds at a band where M+E over M is: the equilibrium gain at that band is not shown
+  to need the values; it may come from the schedule.
+- Secondary, read the same way (positive in all five seeds): M+S over M (the schedule alone carries information beyond
+  the machine-side inputs); M+E over M (repeat of the horizon map on five seeds).
+- Key band: 200-400 ms, the only band where the equilibrium group alone stood out.
+- Not claimed in any case: that a schedule effect is an artefact of the archive rather than of plasma operation (the
+  reconstruction code may converge or be run differently in unusual plasmas), real-time availability, warning time,
+  or anything about later campaigns. Values can still encode staleness that S does not capture exactly; S2 is the
+  direct measure of it.

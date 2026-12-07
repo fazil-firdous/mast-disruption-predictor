@@ -121,3 +121,6 @@ Murphy terms after recalibration. Reading, fixed now: if after (B) F over M is p
 both M8 and M9, the later-campaign loss is recoverable with recalibration on early discharges of the new campaign; if
 after (A), recoverable without new-campaign data; otherwise recoverability is not shown. A recalibration is monotone
 and leaves ranking unchanged, so any recovery is a calibration effect by construction.
+
+Amendment 3 result (2026-12-07): recoverability not shown (neither (A) nor (B) gives F over M above 0 in both M8 and
+M9); (A) brings F to parity with M in M8 and M9; (B) worsens M8. Details in NOTES.md 2026-12-07.

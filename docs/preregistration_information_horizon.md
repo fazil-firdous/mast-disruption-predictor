@@ -36,4 +36,8 @@ amendments).
 
 ## Changes after the first result
 
-(none yet)
+### Result (2026-12-07)
+
+All six groups positive in all three seeds at 10-50, 50-100 and 100-200 ms; at 200-400 ms only equilibrium (+0.0037)
+and all inputs (+0.0017). Equilibrium largest in every band, peaking at 100-200 ms (+0.0114). Full table and caveats
+(availability flags, reconstruction schedule) in NOTES.md 2026-12-07.
