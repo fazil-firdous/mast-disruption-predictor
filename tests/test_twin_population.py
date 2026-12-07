@@ -23,3 +23,9 @@ def test_table_and_gaps():
     g = tp.gaps(trip)
     assert "median (quartiles) 2" in g[0] and "within a factor of two" in g[2]
     assert g[2].endswith("50.0%")  # (1, 2) yes; (3, 1) no
+
+
+def test_rank_sum_line():
+    frame = pd.DataFrame({"group": [tp.ORDER[0]] * 3 + [tp.ORDER[2]] * 3, "t_quench": [0.4, 0.5, 0.6, 0.1, 0.2, 0.3]})
+    line = tp.rank_sum_line(frame)
+    assert "P(map later) = 1.000" in line and "medians 0.500 s and 0.200 s" in line
