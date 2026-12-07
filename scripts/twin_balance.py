@@ -42,7 +42,7 @@ def pair_stats(a, b, stop):
     return st, (np.nan if d is None else d["rms"]), mean_until(a, start, end), mean_until(b, start, end)
 
 
-N_BOOT = 400
+N_BOOT = 2000  # amendment 11
 
 
 def smd(ma, mb):

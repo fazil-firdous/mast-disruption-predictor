@@ -57,3 +57,26 @@ def test_classify_with_missing_secondary():
     yes = (_tab([40.0, np.nan], [1, 0]), _res(100, case_t=4.0))
     out = tr.classify(primary, {"c": yes, "g": yes, "b": None})
     assert list(out["robustness"]) == ["robustness not evaluable"] and out["b"].iloc[0] == "not evaluable"
+
+
+def test_beam_wording_min_clusters_and_hash():
+    primary = pd.DataFrame({"signal": ["a", "b"], "departure_ms": [50.0, 30.0], "sign": [1, -1],
+                            "interpreted": [True, False]})
+    yes = (_tab([40.0, np.nan], [1, 0]), _res(100, case_t=4.0))
+    no = (_tab([np.nan, np.nan], [0, 0]), _res(80))
+    out = tr.classify(primary, {"cell-matched": yes, "gap-matched": yes, "beam-matched": no})
+    assert out["robustness"].iloc[0] == "not robust to beam matching"
+    assert out["beam-matched min clusters"].iloc[0] == 80
+    t = pd.DataFrame({"signal": ["b", "a"], "departure_ms": [np.nan, 50.0], "sign": [0, 1], "far_flag": [False, False],
+                      "placebo_departure_ms": [np.nan, np.nan], "placebo_skew": [0.1, 0.2000000001],
+                      "sign_ok": [True, True]})
+    assert tr.decision_hash(t) == tr.decision_hash(t.iloc[::-1])
+    t2 = t.copy()
+    t2.loc[1, "departure_ms"] = 60.0
+    assert tr.decision_hash(t) != tr.decision_hash(t2)
+
+
+def test_composition():
+    kept = pd.DataFrame({"shot_id": [1, 2, 3, 4]})
+    line = tr.composition(kept, {1: 0.2, 2: 0.3, 3: 0.4, 4: 0.5}, {1: "M5", 2: "M5", 3: "M6", 4: "M6"})
+    assert "M5 50%" in line and "0.350" in line
