@@ -61,18 +61,30 @@ def min_clusters(v, name, dep):
     return int(np.min(v[1][("main", "case")]["n"][i][run]))
 
 
-DECISION_COLUMNS = ("departure_ms", "sign", "far_flag", "placebo_departure_ms", "placebo_skew", "sign_ok")
+DECISION_COLUMNS = ("departure_ms", "sign", "far_flag", "placebo_departure_ms", "sign_ok")  # on the lead grid / flags
+SKEW_TOL = 1e-6  # placebo skewness: compared with a stated tolerance, not hashed (bug fix, see amendment 11 note)
 
 
 def decision_hash(table):
-    """Amendment 11: SHA-256 of the primary decision columns, rounded, in signal order."""
+    """SHA-256 of the categorical decision columns (leads are on the 10 ms grid, the rest are signs and flags), in
+    signal order. Continuous values are not hashed; see decisions_match."""
     t = table.sort_values("signal")[["signal", *DECISION_COLUMNS]].copy()
-    for c in ("departure_ms", "placebo_departure_ms", "placebo_skew"):
-        t[c] = t[c].astype(float).round(6)
-    t["sign"] = t["sign"].astype(float).round(0)
-    t["far_flag"] = t["far_flag"].astype(bool)
-    t["sign_ok"] = t["sign_ok"].astype(bool)
+    for c in ("departure_ms", "placebo_departure_ms"):
+        t[c] = [("none" if not np.isfinite(v) else str(int(round(v)))) for v in t[c].astype(float)]
+    t["sign"] = [str(int(np.sign(v))) if np.isfinite(v) else "0" for v in t["sign"].astype(float)]
+    t["far_flag"] = t["far_flag"].astype(bool).astype(str)
+    t["sign_ok"] = t["sign_ok"].astype(bool).astype(str)
     return hashlib.sha256(t.to_csv(index=False).encode()).hexdigest()
+
+
+def decisions_match(saved, again):
+    """(hash equal, skewness within SKEW_TOL for every signal, largest skewness difference)."""
+    a = saved.sort_values("signal")["placebo_skew"].astype(float).to_numpy()
+    b = again.sort_values("signal")["placebo_skew"].astype(float).to_numpy()
+    both = np.isfinite(a) & np.isfinite(b)
+    same_nan = bool(np.array_equal(np.isfinite(a), np.isfinite(b)))
+    gap = float(np.max(np.abs(a[both] - b[both]))) if both.any() else 0.0
+    return decision_hash(saved) == decision_hash(again), same_nan and gap <= SKEW_TOL, gap
 
 
 def composition(kept, t_loss, campaign):
@@ -160,9 +172,12 @@ def main():
     cluster = tv.clusters(kept)
     lines = ["Twin divergence, amendments 8-10: robustness of interpreted departures, placebo rates per map, gap split.", ""]
     res_p = tv.analyse(collected, cluster, len(names), n_boot=0)
-    saved, again = decision_hash(primary), decision_hash(tv.verdicts(res_p, names))
-    lines.append(f"Reproduction check (amendment 11): primary decision columns saved {saved[:16]}, recomputed with the "
-                 f"current code {again[:16]} -> {'IDENTICAL' if saved == again else 'DIFFERENT'}")
+    recomputed = tv.verdicts(res_p, names)
+    same, skew_ok, gap = decisions_match(primary, recomputed)
+    lines.append(f"Reproduction check (amendment 11; same seed {tv.SEED}): categorical decision columns saved "
+                 f"{decision_hash(primary)[:16]}, recomputed {decision_hash(recomputed)[:16]} -> "
+                 f"{'IDENTICAL' if same else 'DIFFERENT'}; placebo skewness within {SKEW_TOL:g}: {skew_ok} "
+                 f"(largest difference {gap:.1e})")
     lines.append(f"PRIMARY ({len(collected):,} triplets; {composition(kept, t_loss, campaign)}) "
                  + placebo_rate(res_p, names)[0])
     # gap-matched (amendment 3)

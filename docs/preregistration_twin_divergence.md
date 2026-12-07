@@ -328,3 +328,20 @@ statistic of the map was seen.
   with the saved primary output; equality shows that amendments 7-10 did not change the primary decision path.
 - **Paper.** The data statement gives the order with commits: balance table seen, amendments 7-11 written, then
   the map.
+
+Bug fix to amendment 11 (2026-12-07, before any statistic of the map was seen): the reproduction check hashed rounded
+floating-point values, which can differ in the last bit without any change in a decision. It now hashes only the
+categorical decision columns (departure leads on the 10 ms grid, signs, far flag, sign-test flag) and compares the
+placebo skewness with a stated tolerance of 1e-6; the seed (42) is the same. The MAST stage of the server run started
+at commit 76377fc (amendment 9 code), so the check is informative.
+
+## Deviations found after the first MAST result (2026-12-07; labelled, no rule changed)
+
+- **Far-lead check not evaluable on MAST.** The far family (500, 750, 1000 ms on a fixed cohort, amendment 1) had 0
+  triplets: MAST discharges are lost at a median 0.33 s, so no triplet has common flat-top bins 500 ms or more before
+  the loss. Its critical value is undefined and no far cell exists; the output printed "far ok" for every signal,
+  which is wrong wording (output bug, fixed: "far not evaluable"). The synthetic validation placed losses at
+  0.35-0.80 s on a grid reaching 1,100 ms before the loss, so the far check worked there but not on MAST; this was
+  not checked before the run. Consequence, fixed now: on MAST the check for shot-order drift rests on the placebo
+  alone, and the paper says so. Reported as a post-hoc synthetic fact (labelled): how often the placebo alone flagged
+  the drifting signal in families D, PD and L.

@@ -68,12 +68,16 @@ def test_beam_wording_min_clusters_and_hash():
     assert out["robustness"].iloc[0] == "not robust to beam matching"
     assert out["beam-matched min clusters"].iloc[0] == 80
     t = pd.DataFrame({"signal": ["b", "a"], "departure_ms": [np.nan, 50.0], "sign": [0, 1], "far_flag": [False, False],
-                      "placebo_departure_ms": [np.nan, np.nan], "placebo_skew": [0.1, 0.2000000001],
-                      "sign_ok": [True, True]})
+                      "placebo_departure_ms": [np.nan, np.nan], "placebo_skew": [0.1, 0.2], "sign_ok": [True, True]})
     assert tr.decision_hash(t) == tr.decision_hash(t.iloc[::-1])
     t2 = t.copy()
     t2.loc[1, "departure_ms"] = 60.0
     assert tr.decision_hash(t) != tr.decision_hash(t2)
+    t3 = t.copy()
+    t3.loc[1, "placebo_skew"] = 0.2 + 1e-12  # last-bit change: hash and tolerance both pass
+    assert tr.decisions_match(t, t3)[:2] == (True, True)
+    t3.loc[1, "placebo_skew"] = 0.21
+    assert tr.decisions_match(t, t3)[:2] == (True, False)
 
 
 def test_composition():
