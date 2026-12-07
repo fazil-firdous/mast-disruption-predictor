@@ -134,3 +134,26 @@ run was started and stopped during its synthetic stage, before any MAST statisti
   300 ms, and the same map on a fixed cohort of triplets with both-reconstructed cells at every main lead.
 - **Far family scope.** On its fixed cohort of long shots it tests early absolute times in long, late-loss shots only;
   it does not test late-time drift in the rest of the cohort (that is the placebo's job). The paper says so.
+
+### Amendment 3 (2026-12-07, after a third outside review; before any MAST statistic; a MAST run started after amendment 2 was stopped in its synthetic stage)
+
+- **Order.** By the twin construction (K1 and K2 are searched among earlier shots only) no lost shot has a later kept
+  twin, so a reversed-order stratum does not exist; the placebo carries the whole check for order drift. Reported:
+  the shot-number gap distributions of L - K1 and K1 - K2; the placebo's departures at the case family's critical
+  value (signals departing out of 19, with a Clopper-Pearson interval; significant cells out of evaluable cells; the
+  number of placebo triplets and clusters). Secondary: the map on gap-matched triplets (each gap within a factor of
+  two of the other).
+- **What a departure means.** The test rejects a null that is symmetric about zero; a rejection can come from a change
+  in shape (for example burst frequency) as well as in level. The paper defines it so.
+- **Skewed signals (decision rule, fixed now).** For each signal, the skewness of its placebo cluster values over the
+  main leads, each lead standardised by its MAD. If |skewness| > 1, a departure is interpreted only if the exact
+  two-sided sign test on the cluster values (5%, per cell) agrees in direction at every lead of the run; otherwise it
+  is "departure not attributable to the loss (skewed signal; sign test does not agree)".
+- **Validation of the decision rule, not the raw test.** Counts now use the final classification ("interpreted" =
+  first detectable departure after the far, placebo and skew checks). Precursor-free families (N, D, L, S): at most 2
+  of 20 runs with an interpreted departure on any signal other than the planted drift, and the planted drift flagged
+  in at least 18 of 20 (D, L). Precursor families (P, PD): the precursor interpreted in at least 18 of 20, never more
+  than 10 ms earlier than its onset. New family SP (bursts as in S plus the precursor on a bursty signal):
+  descriptive, the raw and interpreted detection rates are reported as the power cost of skew; its other signals
+  follow the precursor-free rule.
+- **Zero scale.** The number of cells removed per signal is reported.
