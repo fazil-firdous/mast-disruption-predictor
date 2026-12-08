@@ -2891,3 +2891,28 @@ at 14:12:35 UTC, after the start; the time the output was written and first read
 change between 0.05, 0.1 and 0.2 MW. Own change from 30 to 10 ms: L -1,199 A, K1 -1,725 A, K2 -1,905 A. Comment
 flags: 84 of 3,165 lost shots carry an experiment word, none among the 20 largest clusters at 160 or 10 ms; rule not
 met, no sensitivity map.
+
+### Post hoc 10 results (rerun unchanged; read after post hoc 11)
+- **Kelly skewness and sign share by lead** (cluster values; paired cluster bootstrap): case Kelly +0.505 at 10 ms
+  falling to +0.237 at 160 ms and +0.182 at 200 ms; placebo between -0.125 and +0.164 throughout. The difference
+  excludes zero at 10, 50 and 100 ms (+0.425, +0.433, +0.297), not at 160 ms (+0.236, -0.079 to +0.464) or beyond.
+  The sign share (L above K1, against K1 above K2) is the reverse: +0.037 and +0.039 at 10 and 50 ms (intervals
+  include zero), +0.068 (+0.018 to +0.121) at 100 ms and +0.075 (+0.020 to +0.130) at 160 ms. Near the loss the
+  contrast is a right tail; at 100-160 ms it is a modest shift of the centre.
+- **Beam share** among beam-discordant triplets (later shot has the beam): case 0.83-0.86 against placebo 0.59-0.63
+  at 10, 100 and 160 ms and at 0.05, 0.1 and 0.2 MW; difference +0.23 to +0.24 with intervals from about +0.13 to
+  +0.34 throughout. Not sensitive to the threshold.
+- **Beam-standardised median** (case reweighted to the placebo's beam-state mix; triplet-level medians; whole-cluster
+  bootstrap): 160 ms plain +462 A (-105 to +1,115), standardised +379 A (-170 to +952). By the reading rule fixed
+  before the output (interval includes zero and point estimate under half the plain): 379 is not under 231, so it is
+  reported as "present after reweighting"; both intervals include zero at this triplet-level statistic, and the
+  standardised interval is 1,122 A wide. Not read at other leads by the rule; descriptively, 10 ms plain +1,199 A
+  (+62 to +2,344), standardised +308 A (-613 to +1,258); 100 ms plain +345 A, standardised -56 A. The per-state
+  values at 160 ms are those of post hoc 11.
+- **Levels of the 20 largest clusters** (descriptive; the flags below were defined after the table was seen): at
+  160 ms 15 of 20 have L above K1. Of these 15, K1 ran below 80% of its programme at that time in 9, K1's last window
+  ended before L's in 9 (8 of them overlap), the two programmes differed by more than 5% at that time in 6 (most
+  early in the discharge, t 0.10-0.15 s), and one (30367) has none of these. At 10 ms 18 of 20 have L above K1; in
+  17 of the 18 K1 was below 80% of its programme, in 7 K2 was too, while L stayed near its programme. The largest
+  values are kept repeats that had already lost current, or were on a different programme, at that time; this is
+  the kept-repeat limit, and it is why the median, not the mean, is the statistic.
