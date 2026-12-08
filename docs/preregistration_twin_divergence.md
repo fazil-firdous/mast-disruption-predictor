@@ -345,3 +345,21 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   not checked before the run. Consequence, fixed now: on MAST the check for shot-order drift rests on the placebo
   alone, and the paper says so. Reported as a post-hoc synthetic fact (labelled): how often the placebo alone flagged
   the drifting signal in families D, PD and L.
+- **Post-hoc checks after the primary map was seen** (`scripts/twin_posthoc.py`; labelled, change no class, outside
+  every stamp, reported as exploratory after the confirmatory results): (1) the flow from 3,211 triplets to the 3,165
+  analysed, with the reason each one drops out and the campaign and loss time of the dropped ones; (2) the size of the
+  null for the informative nulls only (no departure, no low-power label, non-zero scale): the median cluster difference
+  the primary test rejects about 50% of the time, critical |T| x 1.4826 median|d_c| / sqrt(n clusters), and about 80%
+  (critical |T| + 0.84 x 1.2533 in place of critical |T|), from the placebo scale and, to show how optimistic that is,
+  from the case scale; beam power's whole-common-time imbalance in the same unit beside it; (3) a check of that
+  formula on the synthetic precursor (family P, linear, onset 120 ms, amplitudes 0.5, 1, 2; 10 runs each): predicted
+  and found leads agreed within 10 ms (medians 70/60, 90/90, 100/100 ms); (4) the plasma-current tracking-error map
+  (own max-T; no claim across maps) and the plasma-current effect at 160 ms on all triplets against those whose
+  programmed current matches within 1% for both pairs, as effect sizes with cluster-bootstrap intervals and cluster
+  counts; (5) the effect size of each interpreted departure at its primary lead in the primary, gap-matched,
+  beam-matched and near/far gap sets, to read a secondary's "no" as a smaller effect or as less power.
+- **Bias of the first detectable departure, wording.** The MAST output header says "late by 20-40 ms in the
+  validation"; that described the validation families only. The bias grid (amendment 1, 720 runs, 0 detected more than
+  10 ms early) gives 10 ms late for a step and 10-115 ms (median by condition) for a linear ramp, later for slower and
+  smaller ramps; the paper reports the grid. No decision depends on this wording.
+- **Figure 1** (`scripts/twin_figure.py`) draws the saved tables only; it computes no statistic.
