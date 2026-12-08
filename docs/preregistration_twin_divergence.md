@@ -434,3 +434,14 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   (deliberate, intentional, vde, perturb, kick) and technical words (test, ramp, trip, fault, reported only); if at
   least 3 of the 20 largest clusters at 160 ms or at 10 ms carry an experiment word, the primary map is rerun without
   every experiment-flagged triplet, as a labelled sensitivity. Descriptive; no class changes.
+- **Tenth post-hoc item** (`--kelly-beam`, after post hoc 7 and 8 and an outside review of the combined draft were
+  read): Kelly skewness of the plasma-current cluster difference at 10, 50, 100, 160, 200 and 300 ms with the paired
+  case-minus-placebo difference, and the case-minus-placebo difference in the sign-test share; among beam-discordant
+  triplets, the share in which the later shot has the beam, case against placebo, at 0.05, 0.1 and 0.2 MW; the
+  case-minus-placebo plasma-current median before and after reweighting the case to the placebo's beam-state mix,
+  and per state; and the plasma-current levels (measured, programmed, highest, last window) of L, K1 and K2 for the
+  largest clusters of post hoc 8. Prompted by post hoc 8: of the beam-discordant triplets at 160 ms, 327 of 381 in
+  the case had the beam on in L only, against 298 of 482 in the placebo with it on in K1 only, and the "both on"
+  medians were -121 A (case) and -8 A (placebo). Descriptive; no class changes.
+- **Figure S1** (`--shift-figure`): the shift function of post hoc 8 drawn at 10, 50, 100, 160 and 200 ms (quantiles
+  evenly spaced; each panel has its own scale), with the values saved to shift_function.csv. Draws only.
