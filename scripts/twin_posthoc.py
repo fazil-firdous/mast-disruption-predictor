@@ -146,6 +146,29 @@ def synthetic_check(amplitudes=(0.5, 1.0, 2.0), seeds=range(20261401, 20261411),
     return lines
 
 
+def bias_low(amplitudes=(0.1, 0.2, 0.3), onsets=(60.0, 120.0, 240.0), seeds=tv.BIAS_SEEDS, n_flips=300):
+    """POST HOC extension of the bias grid below its smallest amplitude (linear ramp, AR(1) 0.95), to show where
+    detection falls below 20 of 20. Same generator, seeds and flips as tv.run_bias_grid."""
+    lines = ["Bias grid extension (POST HOC, descriptive): linear ramp, phi 0.95, amplitudes below the grid's 0.5:"]
+    for onset in onsets:
+        for amp in amplitudes:
+            deps = []
+            for seed in seeds:
+                collected, triplets, _ = tv.synthetic("P", seed, onset=onset, amplitude=amp, phi=0.95)
+                res = tv.analyse(collected, triplets["cluster"].to_numpy(), tv.SYN_SIGNALS, n_flips=n_flips,
+                                 n_boot=0, seed=seed)
+                deps.append(res[("main", "case")]["departure"][0][0])
+            d = np.array(deps, dtype=float)
+            bias = d - onset
+            found = np.isfinite(d)
+            txt = (f"bias median {np.nanmedian(bias):+.0f} ms ({np.nanmin(bias):+.0f} to {np.nanmax(bias):+.0f})"
+                   if found.any() else "no run detected")
+            lines.append(f"  onset {onset:.0f} ms amplitude {amp:.1f}: detected {int(found.sum())}/{len(d)}; {txt}; "
+                         f"more than 10 ms early {int((bias > 2 * tv.STEP_MS).sum())}")
+            print(lines[-1], flush=True)
+    return lines
+
+
 def one_signal(collected, cluster, transform):
     """Main-family map for one derived signal: transform(case, control) -> 1-D arrays per triplet."""
     rows = []
@@ -301,7 +324,11 @@ def main():
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--synthetic", action="store_true")
-    if ap.parse_args().synthetic:
+    ap.add_argument("--bias-low", action="store_true")
+    args = ap.parse_args()
+    if args.synthetic:
         print("\n".join(synthetic_check()))
+    elif args.bias_low:
+        bias_low()
     else:
         main()

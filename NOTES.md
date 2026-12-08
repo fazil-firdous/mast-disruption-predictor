@@ -2656,3 +2656,51 @@ unchanged (below 0.0001).
   steps are nested and share training data; they are not independent confirmations. The gain is in resolution;
   reliability is unchanged. This result uses a learner and stays out of the model-free twin divergence paper (one
   cross-reference at most).
+
+## 2026-12-08 - Twin divergence, post hoc (labelled; changes no class) and two corrections to the 2026-12-07 reading
+
+`scripts/twin_posthoc.py` (written after the map was seen; protocol deviations section). Figure 1:
+`scripts/twin_figure.py` (drawing only).
+
+- **Correction 1 (gap split).** The 2026-12-07 entry read the plasma-current departure as "consistent with condition
+  drift over longer gaps" because only the far-gap group rejected. The effect sizes at 160 ms say otherwise: near gaps
+  +998 A (+499 to +1,365; 509 clusters), far gaps +630 A (+133 to +1,069; 509 clusters). The near group did not
+  reject under its own max-T, but its effect is no smaller. That reading is withdrawn.
+- **Correction 2 (informative nulls).** Figure 1 shows significant case cells (|T| above the case critical value,
+  family-wise controlled) that are not departures under the anchored rule because the 10 ms cell is not significant:
+  solenoid current (L above K1) at most leads from 20 to 300 ms, beta_N at leads between about 40 and 220 ms, l_i at
+  one cell. The placebo panel has none. So solenoid current is not an informative null: it differs between L and K1
+  across the window but not at the loss, which reads as an unmatched condition (its whole-time standardised
+  difference is only +0.033, below the label limit), not a precursor. Exact cell counts: from t_main_case.csv
+  (pending). The results text reports significant cells outside the anchored run separately from departures.
+- **Flow.** 3,211 triplets; 46 have no common window bins in the flat-top before the loss (none lack a loss time or
+  windows). The dropped 46 are early losses (0.240 s, 0.159-0.342, against 0.332 s) and 54% M7 (33% in the map).
+  The match needs 50 ms of common programmed current; the map needs shared 20 ms window bins after the flat-top
+  start, which is stricter for early losses.
+- **Size of the null** (placebo scale; 50% / 80% power; n = clusters at the lead): neutrons 5.0e11-6.9e11 /
+  6.6e11-9.1e11 (median level 4.0e12); beam power 4.6-21.6 kW / 6.1-28.4 kW (level 1.16 MW); mirnov 2.9e-9-4.9e-9
+  (level 1.5e-7); solenoid current 183-307 A (level 23.1 kA); mir_lf 1.2e-9-2.3e-9 (level 4.7e-8); kappa
+  0.0030-0.0072 (level 1.75). The case scale is larger by 0.79-2.76 times (up to 2.76 for beam power, 2.18 for
+  neutrons), so the placebo-scale sizes are optimistic. Formula check on the synthetic precursor: predicted and found
+  leads within 10 ms.
+- **Beam power.** Whole-time L-K1 imbalance: mean paired difference +266 kW but median cluster difference +7.7 kW
+  (+0.06 to +20.8; 864 clusters): the mean is carried by a minority of pairs. The median imbalance is within the
+  detectable sizes (4.6-21.6 kW placebo scale, 12.7-20.5 kW case scale), so "no departure" for beam power means
+  nothing larger than those sizes, not balance.
+- **Plasma current.** Tracking error (measured minus programmed; own max-T 3.19): 170 ms (bootstrap 0-250), L above
+  K1, placebo none. At 160 ms: plasma current +923 A (+519 to +1,342; 762 clusters), tracking error +932 A (+552 to
+  +1,357): the difference is in how the current followed the same programme (about 0.13% of a 700 kA peak). With the
+  programmed current within 1% for both pairs (2,208 triplets): +745 A (+316 to +1,270; 641 clusters), and its own map
+  departs at 170 ms. Programme mismatch does not explain it.
+- **Effect sizes across sets** (case, at the primary lead): plasma current: gap-matched +592 A (+232 to +1,198),
+  beam-matched +211 A (-586 to +831; 210 clusters). Radiated power at 10 ms: +14.3 kW primary, +15.4 kW gap-matched,
+  +9.0 kW beam-matched (-0.8 to +17.1). Locked mode at 10 ms: similar in all sets, beam-matched interval just
+  includes 0. Reading: for radiated power and locked mode the beam-matched "no" is mostly less power (277 against
+  933 clusters); for plasma current the median falls to about a quarter in the beam-matched set, so a part of the
+  difference goes with beam power, but the intervals overlap and the two cannot be separated.
+- **Wording fixed with the outside review.** Population: the map's discharges are lost about 20 ms later (medians
+  0.331 against 0.311-0.318 s; P(map later) = 0.56), consistent with, not explained by, matching on a long common
+  time; clusters per lead fall from about 700-850 at 10-100 ms to 200-240 at 300 ms. Equilibrium sensitivity: "the
+  preregistered criterion (38b5d9a) was met at 50-100 ms and not at the other bands". Bias grid: 115 ms is the
+  lateness at the smallest amplitude tested (0.5), not an upper limit; lower amplitudes are later and can be missed
+  (post-hoc extension below the grid: pending).
