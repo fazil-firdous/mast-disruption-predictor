@@ -413,11 +413,55 @@ def beam_checks():
         notify.send(f"Twin divergence, post hoc 2 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
 
 
+def mean_interval(x, n_boot=N_BOOT, seed=42):
+    """(mean, 2.5%, 97.5%, n) of cluster values x, resampling clusters."""
+    x = np.asarray(x, dtype=float)
+    x = x[np.isfinite(x)]
+    if len(x) < 2:
+        return np.nan, np.nan, np.nan, len(x)
+    rng = np.random.default_rng(seed)
+    draws = x[rng.integers(0, len(x), (n_boot, len(x)))].mean(axis=1)
+    return float(x.mean()), float(np.percentile(draws, 2.5)), float(np.percentile(draws, 97.5)), len(x)
+
+
+def ref_check(leads=(10, 50, 100, 160, 200)):
+    """POST HOC, third item (outside review): the programmed-current difference itself, L - K1 and K1 - K2, per
+    lead: mean and median cluster difference with cluster-bootstrap intervals, and the share of clusters with an
+    exact zero; beside it the plasma current and the tracking error, so the reader sees how much of the plasma-current
+    difference the programme can carry."""
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    names = list(td.SIGNALS)
+    i_ip, i_ref = names.index("ip_abs"), names.index("ref")
+    collected, kept, _, _ = tv.mast_inputs()
+    cluster = tv.clusters(kept)
+    res = tv.analyse(collected, cluster, len(names), n_flips=100, n_boot=0)
+    lines = ["Twin divergence, POST HOC 3: programmed-current difference per lead (A; cluster bootstrap 2,000).", ""]
+    for h in leads:
+        k = tv.MAIN_LEADS.index(h)
+        lines.append(f"  {h} ms:")
+        for arm in ("case", "placebo"):
+            dc = res[("main", arm)]["dc"]
+            ref = dc[i_ref, k]
+            m, lo, hi, n = mean_interval(ref)
+            md, mlo, mhi, _ = median_interval(ref)
+            zero = float((ref[np.isfinite(ref)] == 0).mean())
+            ip, iplo, iphi, _ = mean_interval(dc[i_ip, k])
+            lines.append(f"    {arm:<8} programmed: mean {m:+.1f} ({lo:+.1f} to {hi:+.1f}), median {md:+.1f} ({mlo:+.1f} to "
+                         f"{mhi:+.1f}), exactly zero in {zero:.0%} of {n:,} clusters; plasma current mean {ip:+.1f} "
+                         f"({iplo:+.1f} to {iphi:+.1f})")
+    out = "\n".join(lines)
+    with open(os.path.join(folder, "posthoc3.txt"), "w") as f:
+        f.write(out + "\n")
+    print(out)
+    notify.send("Twin divergence, post hoc 3\n\n" + out[:3800])
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--synthetic", action="store_true")
     ap.add_argument("--bias-low", action="store_true")
     ap.add_argument("--beam-checks", action="store_true")
+    ap.add_argument("--ref-check", action="store_true")
     args = ap.parse_args()
     if args.synthetic:
         print("\n".join(synthetic_check()))
@@ -425,5 +469,7 @@ if __name__ == "__main__":
         bias_low()
     elif args.beam_checks:
         beam_checks()
+    elif args.ref_check:
+        ref_check()
     else:
         main()

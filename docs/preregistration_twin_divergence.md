@@ -372,4 +372,10 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   solenoid-current differences; the plasma current outside the beam-matched set; beam-power quantiles and the share of
   clusters above the detectable size; case-side skewness beside the placebo's. Bias grid below amplitude 0.5
   (`--bias-low`). Exploratory; reported either way.
+- **Placebo-rate denominator.** The outputs give the placebo rate as "0 of 19 signals (95% 0.00-0.18)". The
+  programmed current has zero scale at every lead, so 18 signals (540 cells) are evaluable: the paper reports 0 of 18
+  (95% 0.00-0.19). No decision depends on it.
+- **Third post-hoc item** (`--ref-check`, after the outside review of the draft): the programmed-current difference
+  per lead (mean and median with intervals), to show how much of the plasma-current difference the programme can
+  carry; a 1% programme tolerance (about 7 kA) cannot exclude a residual of 0.9 kA.
 - **Figure 1** (`scripts/twin_figure.py`) draws the saved tables only; it computes no statistic.
