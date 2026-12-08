@@ -813,6 +813,239 @@ def closeness_checks(strata_leads=(100, 160)):
         notify.send(f"Twin divergence, post hoc 7 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
 
 
+SHIFT_Q = (5, 10, 25, 50, 75, 90, 95)
+BEAM_OFF_W = 1e5  # a window mean below 0.1 MW counts as no beam
+FLAG_WORDS = ("deliberate", "intentional", "vde", "test", "perturb", "kick", "ramp", "trip", "fault")
+
+
+def shift_function(a, b, qs=SHIFT_Q, n_boot=N_BOOT, seed=42):
+    """Quantiles of case values a and placebo values b (same clusters, NaN where absent) and their difference with a
+    paired cluster bootstrap: [(q, case, placebo, difference, 2.5%, 97.5%)]."""
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    rng = np.random.default_rng(seed)
+    draws = []
+    for _ in range(n_boot):
+        t = rng.integers(0, len(a), len(a))
+        draws.append(np.nanpercentile(a[t], qs) - np.nanpercentile(b[t], qs))
+    lo, hi = np.nanpercentile(np.array(draws), [2.5, 97.5], axis=0)
+    qa, qb = np.nanpercentile(a, qs), np.nanpercentile(b, qs)
+    return [(q, float(x), float(y), float(x - y), float(l), float(h)) for q, x, y, l, h in zip(qs, qa, qb, lo, hi)]
+
+
+def kelly(x):
+    """Kelly's skewness (q90 + q10 - 2 q50) / (q90 - q10)."""
+    x = np.asarray(x, dtype=float)
+    q10, q50, q90 = np.nanpercentile(x, [10, 50, 90])
+    return float((q90 + q10 - 2 * q50) / (q90 - q10)) if q90 > q10 else np.nan
+
+
+def kelly_interval(x, n_boot=N_BOOT, seed=42):
+    x = np.asarray(x, dtype=float)
+    x = x[np.isfinite(x)]
+    rng = np.random.default_rng(seed)
+    draws = [kelly(x[rng.integers(0, len(x), len(x))]) for _ in range(n_boot)]
+    lo, hi = np.nanpercentile(draws, [2.5, 97.5])
+    return kelly(x), float(lo), float(hi)
+
+
+def beam_state(p_a, p_b, off=BEAM_OFF_W):
+    """Category of a pair of beam powers (W): 'both off', 'both on', 'later on, earlier off', 'later off, earlier on',
+    or 'missing'."""
+    if not (np.isfinite(p_a) and np.isfinite(p_b)):
+        return "missing"
+    on_a, on_b = p_a >= off, p_b >= off
+    if on_a and on_b:
+        return "both on"
+    if not on_a and not on_b:
+        return "both off"
+    return "later on, earlier off" if on_a else "later off, earlier on"
+
+
+def value_at(by, shot, t_end, k):
+    """Window mean of column k for shot at window end t_end (s), NaN if absent."""
+    if shot not in by:
+        return np.nan
+    bins, values = by[shot]
+    b = int(round(t_end / td.STRIDE_S))
+    i = np.searchsorted(bins, b)
+    return float(values[i, k]) if i < len(bins) and bins[i] == b else np.nan
+
+
+def comment_table():
+    """shot_id -> post-shot comment, from the cached FAIR-MAST shot table (empty if unavailable)."""
+    try:
+        from src import data
+        table = data.load_shot_table()
+        return table.set_index("shot_id")["shot_postshot_comment"].to_dict()
+    except Exception as exc:  # noqa: BLE001 - descriptive only
+        print("shot comments unavailable:", exc)
+        return {}
+
+
+def referee_checks(shift_leads=(10, 100, 160), n_top=20):
+    """POST HOC 8 (after the outside review of post hoc 6; changes no class; exploratory; questions a referee is likely
+    to ask about the plasma-current difference):
+    (a) shift function: quantiles of the plasma-current cluster difference, case minus placebo, with a paired cluster
+        bootstrap band; Kelly skewness of each arm;
+    (b) solenoid current: its L - K1 (K1 - K2) difference at the first common window after the flat-top start and at
+        160 ms; the difference in its rate of change at 160 ms (windows 160 and 180 ms); the kept shot's own level and
+        slope there, so the sign of a difference can be read;
+    (c) beam states at 160 ms (on = window mean at least 0.1 MW): counts and the plasma-current difference per state;
+    (d) the lost shot's own plasma-current change between the windows at 30 and 10 ms against its kept repeat's;
+    (e) the clusters with the largest plasma-current differences at 160 and 10 ms: shots, campaign, values and the
+        post-shot comment of the lost shot, to be read by eye."""
+    from scripts import saddle_correction as sc
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    names = list(td.SIGNALS)
+    i_ip, i_ref, i_sol = (names.index(n) for n in ("ip_abs", "ref", "sol"))
+    collected, kept, campaign, t_loss = tv.mast_inputs()
+    cluster = tv.clusters(kept)
+    case, ctrl = tv.cells(collected, tv.MAIN_LEADS, len(names))
+    dc = {"case": tv.cluster_values(case, cluster), "placebo": tv.cluster_values(ctrl, cluster)}
+    windows, _ = sc.load_tables()
+    members = set(kept["shot_id"]) | set(kept["k1"]) | set(kept["k2"])
+    cols = ["ip_abs", "sol", "pnbi"]
+    by = td.by_shot(windows[windows["shot_id"].isin(members)][["shot_id", "t_end"] + [f"{c}_mean" for c in cols]],
+                    signals=cols)
+    k_ip, k_sol, k_nbi = 0, 1, 2
+    lines = ["Twin divergence, POST HOC 8: shift function, solenoid current, beam states, last-window change and the "
+             "largest clusters (plasma current in A).", "",
+             "(a) Quantiles of the cluster difference, case L-K1 and placebo K1-K2, and case minus placebo (paired "
+             "cluster bootstrap):"]
+    for h in shift_leads:
+        k = tv.MAIN_LEADS.index(h)
+        a, b = dc["case"][i_ip, k], dc["placebo"][i_ip, k]
+        lines.append(f"  {h} ms:")
+        for q, x, y, d, lo, hi in shift_function(a, b):
+            lines.append(f"    {q:>2}%: case {x:+.0f}, placebo {y:+.0f}; difference {d:+.0f} ({lo:+.0f} to {hi:+.0f})")
+        for arm, v in (("case", a), ("placebo", b)):
+            kk, klo, khi = kelly_interval(v)
+            q10, q90 = np.nanpercentile(v, [10, 90])
+            lines.append(f"    {arm:<8} Kelly skewness {kk:+.3f} ({klo:+.3f} to {khi:+.3f}); 10-90% midpoint "
+                         f"{(q10 + q90) / 2:+.0f}; 10-90% range {q90 - q10:.0f}")
+    # per-triplet values from the collected series
+    start_c, start_p, rate_c, rate_p, k1_level, k1_slope = ([] for _ in range(6))
+    states_c, states_p, ip_c, ip_p, own_l, own_k1 = ([] for _ in range(6))
+    for (row, lead, c, kd) in collected:
+        lead = np.asarray(lead, dtype=float)
+        first = int(np.argmax(lead))
+        start_c.append(c[first, i_sol])
+        start_p.append(kd[first, i_sol])
+        tq = float(t_loss[row.shot_id])
+
+        def at(h):
+            hit = np.where((lead >= h - 1e-6) & (lead < h + tv.STEP_MS - 1e-6))[0]
+            return hit[-1] if len(hit) else None
+
+        j160, j180, j10, j30 = at(160), at(180), at(10), at(30)
+        if j160 is not None and j180 is not None:
+            rate_c.append((c[j160, i_sol] - c[j180, i_sol]) / 0.02)
+            rate_p.append((kd[j160, i_sol] - kd[j180, i_sol]) / 0.02)
+            t160, t180 = tq - lead[j160] / 1000, tq - lead[j180] / 1000
+            s160, s180 = value_at(by, row.k1, t160, k_sol), value_at(by, row.k1, t180, k_sol)
+            k1_level.append(s160)
+            k1_slope.append((s160 - s180) / (t160 - t180))
+        else:
+            rate_c.append(np.nan), rate_p.append(np.nan), k1_level.append(np.nan), k1_slope.append(np.nan)
+        if j160 is not None:
+            t160 = tq - lead[j160] / 1000
+            pl, p1, p2 = (value_at(by, s, t160, k_nbi) for s in (row.shot_id, row.k1, row.k2))
+            states_c.append(beam_state(pl, p1))
+            states_p.append(beam_state(p1, p2))
+            ip_c.append(c[j160, i_ip])
+            ip_p.append(kd[j160, i_ip])
+        else:
+            states_c.append("missing"), states_p.append("missing"), ip_c.append(np.nan), ip_p.append(np.nan)
+        if j10 is not None and j30 is not None:
+            t10, t30 = tq - lead[j10] / 1000, tq - lead[j30] / 1000
+            own_l.append(value_at(by, row.shot_id, t10, k_ip) - value_at(by, row.shot_id, t30, k_ip))
+            own_k1.append(value_at(by, row.k1, t10, k_ip) - value_at(by, row.k1, t30, k_ip))
+        else:
+            own_l.append(np.nan), own_k1.append(np.nan)
+    arr = {k: np.asarray(v, dtype=float) for k, v in (("start_c", start_c), ("start_p", start_p), ("rate_c", rate_c),
+           ("rate_p", rate_p), ("k1_level", k1_level), ("k1_slope", k1_slope), ("ip_c", ip_c), ("ip_p", ip_p),
+           ("own_l", own_l), ("own_k1", own_k1))}
+
+    def per_cluster(x):
+        return tv.cluster_values(x[None, None, :], cluster)[0, 0]
+
+    lines += ["", "(b) Solenoid current (A; A/s), cluster values, median and mean with cluster-bootstrap intervals:"]
+    k160 = tv.MAIN_LEADS.index(160)
+    for label, key_c, key_p in (("difference at the first common window after the flat-top start", "start_c", "start_p"),
+                                ("difference in the rate of change at 160 ms (windows 160 and 180 ms)", "rate_c",
+                                 "rate_p")):
+        lines.append(f"  {label}:")
+        for arm, key in (("case", key_c), ("placebo", key_p)):
+            v = per_cluster(arr[key])
+            md, mlo, mhi, n = median_interval(v)
+            m, lo, hi, _ = mean_interval(v)
+            lines.append(f"    {arm:<8} median {md:+.4g} ({mlo:+.4g} to {mhi:+.4g}), mean {m:+.4g} ({lo:+.4g} to "
+                         f"{hi:+.4g}); {n:,} clusters")
+    lines.append(f"  difference at 160 ms (for comparison): case median {np.nanmedian(dc['case'][i_sol, k160]):+.4g}, "
+                 f"placebo {np.nanmedian(dc['placebo'][i_sol, k160]):+.4g}")
+    lvl, slp = arr["k1_level"], arr["k1_slope"]
+    lines.append(f"  kept shot K1 itself at 160 ms: solenoid current median {np.nanmedian(lvl):+.4g} A (quartiles "
+                 f"{np.nanpercentile(lvl, 25):+.4g} to {np.nanpercentile(lvl, 75):+.4g}); slope median "
+                 f"{np.nanmedian(slp):+.4g} A/s, negative in {np.nanmean(slp[np.isfinite(slp)] < 0):.0%} of "
+                 f"{int(np.isfinite(slp).sum()):,} triplets")
+    rho, lo, hi, n = spearman_interval(per_cluster(arr["rate_c"]), dc["case"][names.index("pnbi"), k160])
+    lines.append(f"  case: rate-of-change difference vs beam-power difference at 160 ms, rho {rho:+.3f} ({lo:+.3f} to "
+                 f"{hi:+.3f}); {n:,} clusters")
+    rho, lo, hi, n = spearman_interval(per_cluster(arr["rate_p"]), dc["placebo"][names.index("pnbi"), k160])
+    lines.append(f"  placebo: the same, rho {rho:+.3f} ({lo:+.3f} to {hi:+.3f}); {n:,} clusters")
+    lines += ["", "(c) Beam states at 160 ms (window mean at least 0.1 MW = on), triplets; plasma-current difference "
+              "(triplet level) median and mean:"]
+    for arm, states, ip in (("case L vs K1", states_c, arr["ip_c"]), ("placebo K1 vs K2", states_p, arr["ip_p"])):
+        st = np.asarray(states)
+        lines.append(f"  {arm}:")
+        for name in ("both on", "both off", "later on, earlier off", "later off, earlier on", "missing"):
+            sel = (st == name) & np.isfinite(ip)
+            if (st == name).sum() == 0:
+                continue
+            md = np.median(ip[sel]) if sel.any() else np.nan
+            mn = np.mean(ip[sel]) if sel.any() else np.nan
+            lines.append(f"    {name:<22} {int((st == name).sum()):>5,} triplets; plasma current median {md:+.0f}, mean "
+                         f"{mn:+.0f}")
+    lines += ["", "(d) Own plasma-current change from the window at 30 ms to the window at 10 ms (A), lost shot L "
+              "against its kept repeat K1 at the same times:"]
+    for label, key in (("lost L", "own_l"), ("kept K1", "own_k1")):
+        v = arr[key][np.isfinite(arr[key])]
+        lines.append(f"  {label:<8} median {np.median(v):+.0f}; quartiles {np.percentile(v, 25):+.0f} to "
+                     f"{np.percentile(v, 75):+.0f}; above +5 kA {np.mean(v > 5000):.1%}, below -5 kA "
+                     f"{np.mean(v < -5000):.1%}; {len(v):,} triplets")
+    comments = comment_table()
+    lines += ["", f"(e) The {n_top} clusters with the largest plasma-current difference (case), by lead; for each, its "
+              "triplet with the largest |L - K1|: L, K1, K2, campaign, L - K1 plasma current and programme (kA), beam "
+              "L/K1 (MW), loss time (s), flag words and the start of L's post-shot comment:"]
+    for h in (160, 10):
+        k = tv.MAIN_LEADS.index(h)
+        v = dc["case"][i_ip, k]
+        top = np.argsort(-np.nan_to_num(np.abs(v), nan=-1))[:n_top]
+        lines.append(f"  {h} ms:")
+        for cl in top:
+            idx = np.where((cluster == cl) & np.isfinite(case[i_ip, k]))[0]
+            if not len(idx):
+                continue
+            j = idx[np.argmax(np.abs(case[i_ip, k, idx]))]
+            row, lead, *_ = collected[j]
+            lead = np.asarray(lead, dtype=float)
+            hit = np.where((lead >= h - 1e-6) & (lead < h + tv.STEP_MS - 1e-6))[0][-1]
+            t = float(t_loss[row.shot_id]) - lead[hit] / 1000
+            pl, p1 = value_at(by, row.shot_id, t, k_nbi), value_at(by, row.k1, t, k_nbi)
+            text_ = str(comments.get(int(row.shot_id), "") or "")
+            flags = ",".join(w for w in FLAG_WORDS if w in text_.lower()) or "-"
+            lines.append(f"    cluster {v[cl] / 1e3:+.1f} kA; L {row.shot_id} K1 {row.k1} K2 {row.k2} "
+                         f"{campaign.get(int(row.shot_id), '?')}; L-K1 {case[i_ip, k, j] / 1e3:+.1f} kA, programme "
+                         f"{case[i_ref, k, j] / 1e3:+.1f} kA; beam {pl / 1e6:.2f}/{p1 / 1e6:.2f} MW; loss "
+                         f"{float(t_loss[row.shot_id]):.3f} s; flags {flags}; \"{text_[:90]}\"")
+    out = "\n".join(lines)
+    with open(os.path.join(folder, "posthoc8.txt"), "w") as f:
+        f.write(out + "\n")
+    print(out)
+    for i in range(0, len(out), 3400):
+        notify.send(f"Twin divergence, post hoc 8 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--synthetic", action="store_true")
@@ -823,6 +1056,7 @@ if __name__ == "__main__":
     ap.add_argument("--zero-programme", action="store_true")
     ap.add_argument("--tail", action="store_true")
     ap.add_argument("--closeness", action="store_true")
+    ap.add_argument("--referee", action="store_true")
     args = ap.parse_args()
     if args.synthetic:
         print("\n".join(synthetic_check()))
@@ -840,5 +1074,7 @@ if __name__ == "__main__":
         tail_checks()
     elif args.closeness:
         closeness_checks()
+    elif args.referee:
+        referee_checks()
     else:
         main()
