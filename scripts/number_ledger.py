@@ -78,9 +78,6 @@ def match(token, sources, unit=""):
     for sv, sd, spct, stok, f, i in sources:
         if "e" in norm.lower() and sv == v:  # 1e-6 against 1e-06
             return "exact", f"{f}:{i}"
-    for sv, sd, spct, stok, f, i in sources:
-        if stok.lstrip("-") == norm.lstrip("-"):
-            return "exact, other sign", f"{f}:{i}"
     candidates = [(v, d)] + ([(v / 100, d + 2)] if pct else [])
     m = re.match(r"[\s\d.,+\-]*?(?:to[\s\d.,+\-]*?)?\s?([kM])[WAV]\b", unit)
     if m:
@@ -92,6 +89,9 @@ def match(token, sources, unit=""):
                 return "rounded", f"{f}:{i}"
             if dec == 0 and sd > 0 and pct and abs(round(sv * 100) - target) < 1e-9:
                 return "rounded", f"{f}:{i}"
+    for sv, sd, spct, stok, f, i in sources:  # last: a sign flip is a claim to check by hand
+        if stok.lstrip("-") == norm.lstrip("-"):
+            return "exact, other sign", f"{f}:{i}"
     return "NO SOURCE", ""
 
 
