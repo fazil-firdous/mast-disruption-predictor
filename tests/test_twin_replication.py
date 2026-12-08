@@ -31,9 +31,15 @@ def test_tests_and_outcomes():
     assert tr.flip_p(np.r_[np.linspace(1, 2, 25), -np.linspace(1, 2, 25)], n_flips=200) > 0.05
     assert tr.h1_outcome(0.01, 100, 900, 40) == "replicated"
     assert tr.h1_outcome(0.3, -500, 600, 40).startswith("not replicated")
+    assert tr.size_flag(100, 900) == "consistent in size" and tr.size_flag(100, 800).startswith("smaller")
+    se, pw = tr.power(300)
+    assert 440 < se < 460 and 0.6 < pw[923.0] < 0.7
     assert tr.h1_outcome(0.3, -500, 1500, 40) == "inconclusive"
     assert tr.h1_outcome(0.01, 100, 900, 10).startswith("not evaluable")
-    assert tr.h2_outcome(0.7, 0.9, 50) == "replicated"
-    assert tr.h2_outcome(0.4, 0.6, 50) == "contradicted"
-    assert tr.h2_outcome(0.5, 0.8, 50) == "inconclusive"
+    assert tr.h2_outcome(0.05, 0.3, 50) == "replicated"
+    assert tr.h2_outcome(-0.3, -0.05, 50) == "contradicted"
+    assert tr.h2_outcome(-0.1, 0.2, 50) == "inconclusive"
+    sh, d = tr.shares_by_cluster(np.array(["L only", "K1 only", "L only", "both on"]), np.array([0, 0, 1, 2]),
+                                 "L only", "K1 only", n_boot=50)
+    assert np.isclose(sh, 2 / 3) and len(d) == 50
     assert tr.beam_state(2e5, 0.0) == "L only" and tr.beam_state(np.nan, 1.0) == "missing"

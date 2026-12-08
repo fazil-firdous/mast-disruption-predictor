@@ -463,3 +463,5 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   the shot without it); the neutron rate as a manipulation check; four beam-state tables of the plasma current, the
   solenoid rate and beta_N; the effective sample size of post hoc 10's reweighting. After this the analyses of the
   map are frozen; the frozen replication plan on the one-repeat sample is docs/preregistration_one_repeat_replication.md.
+- **Replication plan, amendment 1** (after an outside review of the frozen plan, before its run): see
+  docs/preregistration_one_repeat_replication.md.

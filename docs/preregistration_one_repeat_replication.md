@@ -50,3 +50,55 @@ value is the mean of its replication pairs' differences. Only replication pairs 
   as well as the effect.
 - H2's reference 0.618 comes from the main set's placebo, a different set of shots.
 - No other analysis of this sample will be run for the paper. Anything else is labelled post hoc.
+
+## Amendment 1 (8 Dec 2026, after an outside review of the plan; before the run and before any difference of the sample was computed)
+Changes to the decisions:
+- **H1 reference.** Comparing with zero is justified at 160 ms only: the main placebo there had a median of +56 A and
+  a share of 0.505 (p 0.8); nearer the loss its shares were 0.53, showing shot-order drift. The two-sided sign-flip p
+  is reported beside the one-sided one.
+- **H1 size flag and "not replicated".** The reference is the main set's case-minus-placebo median at 160 ms,
+  +867 A (less selected than the L - K1 median of +923 A; the case-minus-placebo medians over 100-200 ms are about
+  +0.8 to +1.1 kA). "Not replicated" now needs p >= 0.05 and the 95% interval's upper end below +867 A. A second flag
+  is reported with every outcome: "consistent in size" if the interval's upper end is at least +867 A, "smaller than
+  in the main set" otherwise.
+- **H2 in two-sample form.** The 0.618 is an estimate (298 of 482). The test is the new share minus the main
+  placebo share, each bootstrapped by its own clusters (2,000 draws; seeds 42 and 43), each pooled over the pairs or
+  triplets inside the resampled clusters: replicated if the 5th percentile of the difference is above zero,
+  contradicted if the 95th is below zero, inconclusive otherwise. H2 is a low-risk test (the main case share was
+  0.858); a pass of H2 lends no weight to H1.
+- **Gap sensitivity.** The same tests on pairs with an L - K1 gap of at most 6 shots (the main set's upper
+  quartile), reported whatever the gap distribution turns out to be.
+
+Counts and power, before the run (`--counts`; no difference computed): number of pairs and clusters, the L - K1 gap
+quartiles, pairs sharing a kept shot with the map, and the approximate power of H1 with SE = 1.2533 x 6.2 kA /
+sqrt(clusters) (main-set scale from T 4.14 with 762 clusters). With 300-450 clusters the power is about 67-81% for
++923 A, 38-50% for +600 A and 23-29% for +400 A, and the main-set effect is probably an overestimate, since its lead
+was found after the map was seen; "inconclusive" is therefore a likely outcome. The counts are added below before the
+run. If the no-share or gap subset has fewer than 30 clusters, it is not evaluable, and that is stated before the run.
+
+Primary and robustness. The full sample is primary; the no-share and gap subsets are robustness statements and
+never upgrade an outcome. This is an internal replication in a held-out sample of lost discharges: the lost shots
+are new, but some kept shots are shared with the map and all come from the same campaigns, programme families and
+operators, so it cannot rule out an operator or campaign effect. An external replication needs other campaigns or
+another machine.
+
+Run once. If the code fails or a data error is found, a rerun is allowed only as a logged bug fix with the same
+rules and seed, and both outputs are reported.
+
+Reporting rules. H1 and H2 are separate statements and are never combined into one claim. The descriptive lines (10,
+100 and 200 ms, tracking error, the 0.05 and 0.2 MW shares) are labelled descriptive and are not used to qualify an
+inconclusive H1. Pairs without a beam value are counted and compared with the main set's missing share.
+
+Sentences for the paper, fixed now (numbers filled in from the output):
+- H1 replicated: "In a held-out sample of N lost discharges with one earlier repeat (C clusters), the median plasma
+  current of the lost discharge at 160 ms was above its repeat's by X A (interval; one-sided p, two-sided p); the size
+  was [consistent with / smaller than] the main set's. This is an internal replication: the campaigns and some kept
+  discharges are shared."
+- H1 inconclusive: "In the held-out sample the median difference was X A (interval; p); the test had about P% power
+  for the main-set size, so the sample can neither confirm nor exclude an effect of that size."
+- H1 not replicated: "In the held-out sample the median difference was X A, with an interval below the main set's
+  case-minus-placebo median (+867 A), and the one-sided test did not reject zero (p); the main-set difference did not
+  replicate at its size."
+- H2: "Among held-out pairs with exactly one beam on at 160 ms, the lost discharge had the beam in K of D (share S);
+  the difference from the main-set placebo share was Y (90% interval): [replicated / contradicted / inconclusive].
+  This test was expected to pass and says nothing about H1."
