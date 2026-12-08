@@ -5,13 +5,15 @@
 SOURCE files or folders hold the run outputs (.txt, .csv). For each number in the draft (headings and lines starting
 with '<!--' are skipped), the ledger gives: 'exact' (the same number is printed in a source), 'rounded' (a source
 number with more decimals rounds to it; percentages are also matched against shares, 16.8% <- 0.168), or 'NO SOURCE'.
-A NO SOURCE number is either derived (write how in the text or the ledger) or an error. Exit code 1 if any number
+Numbers in kW, kA or MW are matched against sources in W or A. A NO SOURCE number is either derived (write how in the text or the ledger) or an error. Exit code 1 if any number
 has no source, so it can gate a draft.
 """
 import argparse
 import os
 import re
 import sys
+
+import numpy as np
 
 NUM = re.compile(r"(?<![\w.])[+\-−]?\d[\d,]*(?:\.\d+)?(?:e[+\-]?\d+)?%?(?![\w])", re.IGNORECASE)
 
@@ -31,7 +33,7 @@ def parse(token):
 
 
 def numbers(text, skip_headings=True):
-    """[(token, line number, line)] for each number in the text."""
+    """[(token, line number, line, text after the token)] for each number in the text."""
     out = []
     for i, line in enumerate(text.splitlines(), 1):
         s = line.strip()
@@ -39,7 +41,7 @@ def numbers(text, skip_headings=True):
             continue
         for m in NUM.finditer(line):
             if parse(m.group()) is not None:
-                out.append((m.group(), i, s))
+                out.append((m.group(), i, s, line[m.end():m.end() + 30]))
     return out
 
 
@@ -55,24 +57,38 @@ def source_numbers(paths):
     for f in files:
         with open(f, errors="replace") as fh:
             for i, line in enumerate(fh, 1):
-                for tok, _, _ in numbers(line, skip_headings=False):
+                for tok, *_ in numbers(line, skip_headings=False):
                     v, d, pct = parse(tok)
                     out.append((v, d, pct, tok.replace(",", "").lstrip("+").replace("−", "-"),
                                 os.path.basename(f), i))
     return out
 
 
-def match(token, sources):
-    """('exact' | 'rounded' | 'NO SOURCE', 'file:line' or '')."""
+PREFIX = {"k": 1e3, "M": 1e6}
+
+
+def match(token, sources, unit=""):
+    """('exact' | 'exact, other sign' | 'rounded' | 'NO SOURCE', 'file:line' or ''). unit: the text after the number;
+    a k or M prefix (kW, kA, MW) is matched against sources in the base unit."""
     v, d, pct = parse(token)
     norm = token.replace(",", "").lstrip("+").replace("−", "-")
     for sv, sd, spct, stok, f, i in sources:
-        if stok == norm or (stok.lstrip("-") == norm.lstrip("-") and stok.startswith("-") == norm.startswith("-")):
+        if stok == norm:
             return "exact", f"{f}:{i}"
+    for sv, sd, spct, stok, f, i in sources:
+        if "e" in norm.lower() and sv == v:  # 1e-6 against 1e-06
+            return "exact", f"{f}:{i}"
+    for sv, sd, spct, stok, f, i in sources:
+        if stok.lstrip("-") == norm.lstrip("-"):
+            return "exact, other sign", f"{f}:{i}"
     candidates = [(v, d)] + ([(v / 100, d + 2)] if pct else [])
+    m = re.match(r"[\s\d.,+\-]*?(?:to[\s\d.,+\-]*?)?\s?([kM])[WAV]\b", unit)
+    if m:
+        scale = PREFIX[m.group(1)]
+        candidates = [(v * scale, d - int(round(np.log10(scale))))]
     for target, dec in candidates:
         for sv, sd, spct, stok, f, i in sources:
-            if sd >= dec and abs(round(sv, dec) - target) < 1e-9 * max(1.0, abs(target)):
+            if (sd >= dec or dec < 0) and abs(round(sv, dec) - target) < 1e-9 * max(1.0, abs(target)):
                 return "rounded", f"{f}:{i}"
             if dec == 0 and sd > 0 and pct and abs(round(sv * 100) - target) < 1e-9:
                 return "rounded", f"{f}:{i}"
@@ -81,8 +97,8 @@ def match(token, sources):
 
 def ledger(draft_text, sources):
     rows = []
-    for tok, ln, line in numbers(draft_text):
-        status, where = match(tok, sources)
+    for tok, ln, line, after in numbers(draft_text):
+        status, where = match(tok, sources, after)
         rows.append({"number": tok, "line": ln, "status": status, "source": where, "context": line[:90]})
     return rows
 
