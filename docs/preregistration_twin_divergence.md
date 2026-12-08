@@ -362,4 +362,14 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   validation"; that described the validation families only. The bias grid (amendment 1, 720 runs, 0 detected more than
   10 ms early) gives 10 ms late for a step and 10-115 ms (median by condition) for a linear ramp, later for slower and
   smaller ramps; the paper reports the grid. No decision depends on this wording.
+- **A reporting class added after the map was seen: significant cells outside an anchored run.** The protocol defines
+  departures only as anchored runs from 10 ms. The map had family-wise significant case cells outside such runs
+  (solenoid current, beta_N, l_i, and single cells of plasma current and radiated power); the placebo had none. They
+  are reported in a fixed separate line ("not departures under the protocol; not interpreted"), with a dashed outline
+  in Figure 1. No class of any signal changes.
+- **Second post-hoc set** (`scripts/twin_posthoc.py --beam-checks`, after the outside review of the first): rank
+  correlations across clusters at 160 ms of the plasma-current tracking-error difference with the beam-power and
+  solenoid-current differences; the plasma current outside the beam-matched set; beam-power quantiles and the share of
+  clusters above the detectable size; case-side skewness beside the placebo's. Bias grid below amplitude 0.5
+  (`--bias-low`). Exploratory; reported either way.
 - **Figure 1** (`scripts/twin_figure.py`) draws the saved tables only; it computes no statistic.

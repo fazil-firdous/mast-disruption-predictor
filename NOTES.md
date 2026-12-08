@@ -2665,13 +2665,14 @@ unchanged (below 0.0001).
 - **Correction 1 (gap split).** The 2026-12-07 entry read the plasma-current departure as "consistent with condition
   drift over longer gaps" because only the far-gap group rejected. The effect sizes at 160 ms say otherwise: near gaps
   +998 A (+499 to +1,365; 509 clusters), far gaps +630 A (+133 to +1,069; 509 clusters). The near group did not
-  reject under its own max-T, but its effect is no smaller. That reading is withdrawn.
+  reject under its own max-T, but its effect is no smaller; the intervals overlap and no dependence on the gap is
+  shown. That reading is withdrawn.
 - **Correction 2 (informative nulls).** Figure 1 shows significant case cells (|T| above the case critical value,
   family-wise controlled) that are not departures under the anchored rule because the 10 ms cell is not significant:
   solenoid current (L above K1) at most leads from 20 to 300 ms, beta_N at leads between about 40 and 220 ms, l_i at
   one cell. The placebo panel has none. So solenoid current is not an informative null: it differs between L and K1
-  across the window but not at the loss, which reads as an unmatched condition (its whole-time standardised
-  difference is only +0.033, below the label limit), not a precursor. Exact cells (|T| above 3.30, t_main_case.csv):
+  across the window but not at the loss; why is unexplained (the whole-time standardised difference, +0.033, is a
+  summary over the whole common time and cannot clear a difference confined to the last 300 ms). Exact cells (|T| above 3.30, t_main_case.csv):
   65 of 540 evaluable case cells, 0 placebo cells above even 3.2. In anchored runs: plasma current 10-160 ms (16), radiated
   power 10 ms, locked mode 10 ms. Outside them: solenoid current 28 (every lead from 20 to 300 ms except 290; T 3.36
   to 6.68, largest at 180-190 ms), beta_N 15 (40-100 and 150-220 ms; T 3.32 to 5.05; low-power label), plasma
@@ -2702,10 +2703,18 @@ unchanged (below 0.0001).
   +9.0 kW beam-matched (-0.8 to +17.1). Locked mode at 10 ms: similar in all sets, beam-matched interval just
   includes 0. Reading: for radiated power and locked mode the beam-matched "no" is mostly less power (277 against
   933 clusters); for plasma current the median falls to about a quarter in the beam-matched set, so a part of the
-  difference goes with beam power, but the intervals overlap and the two cannot be separated.
+  difference goes with beam power, but the intervals overlap and the two cannot be separated. Wording for the
+  paper (outside review): the numbers only, "the data cannot say whether the effect is smaller or only less precisely
+  measured"; no mechanism is offered unless tested (second post-hoc set: correlations with beam and solenoid
+  differences, and the complement of the beam-matched set).
 - **Wording fixed with the outside review.** Population: the map's discharges are lost about 20 ms later (medians
   0.331 against 0.311-0.318 s; P(map later) = 0.56), consistent with, not explained by, matching on a long common
   time; clusters per lead fall from about 700-850 at 10-100 ms to 200-240 at 300 ms. Equilibrium sensitivity: "the
   preregistered criterion (38b5d9a) was met at 50-100 ms and not at the other bands". Bias grid: 115 ms is the
-  lateness at the smallest amplitude tested (0.5), not an upper limit; lower amplitudes are later and can be missed
-  (post-hoc extension below the grid: pending).
+  lateness at the smallest amplitude tested (0.5), not an upper limit; lower amplitudes are later and can be missed.
+- **Bias grid below amplitude 0.5** (post hoc, linear ramp, phi 0.95, 20 runs each, same seeds as the grid; no run
+  more than 10 ms early). Detected / median lateness: onset 60 ms: amplitude 0.1 0/20, 0.2 5/20 (50 ms), 0.3 18/20
+  (40 ms); onset 120 ms: 0/20, 11/20 (110 ms), 20/20 (90 ms); onset 240 ms: 0/20, 13/20 (220 ms), 20/20 (175 ms).
+  Near the detection limit the lateness is measured only on detected runs, where noise helped, so it is optimistic.
+  Informative nulls are now five (neutrons, beam power, mirnov, mir_lf, kappa); beam power is informative for a
+  shift of the median only, not for tail differences (mean +266 kW against median +7.7 kW).
