@@ -1420,6 +1420,212 @@ def shift_figure(leads=(10, 50, 100, 160, 200)):
     notify.send_file(path + ".png", "Twin divergence, Figure S1 (shift function)")
 
 
+KEPT_SHARE = 0.8  # data-quality rule, fixed before use: a kept shot below 80% of its own programme at the lead is out
+FOUR = STATES[:4]
+
+
+def ess(w):
+    w = np.asarray(w, dtype=float)
+    w = w[w > 0]
+    return float(w.sum() ** 2 / (w ** 2).sum()) if len(w) else np.nan
+
+
+def kept_ok(ip_kept, ref_kept, share=KEPT_SHARE):
+    """True unless a kept shot's measured current is below share x |programme| (unknown values keep the cell)."""
+    ip_kept, ref_kept = np.asarray(ip_kept, dtype=float), np.abs(np.asarray(ref_kept, dtype=float))
+    bad = np.isfinite(ip_kept) & np.isfinite(ref_kept) & (ref_kept > 0) & (ip_kept < share * ref_kept)
+    return ~bad.any(axis=0)
+
+
+def final_checks(beam_leads=(10, 50, 100, 160, 200, 250, 300), n_top=20):
+    """POST HOC 11, the last before the analyses are frozen (after the outside review of post hoc 7-8 and v10;
+    changes no class):
+    (a) data-quality sensitivity, rule fixed before use: drop every cell where K1 or K2 ran below 80% of its own
+        programmed current at that lead (the kept shots only; L's deviation is the outcome); rerun the primary map;
+    (b) for the triplets of post hoc 8 (e): which of L, K1, K2 has the largest |measured - programmed| at the lead;
+    (c) rank correlation of the case and placebo differences across triplets (K1 enters both with opposite signs);
+    (d) among beam-discordant triplets, share in which the later shot has the beam, case against placebo, by lead and
+        at the first common window, and by campaign at 160 ms (0.1 MW; whole-cluster bootstrap);
+    (e) whether the shot without the beam at 160 ms had it earlier in the flat-top (a trip) or never;
+    (f) manipulation check: neutron-rate difference in the beam-discordant cells;
+    (g) four beam states at 160 ms, case against placebo medians with intervals, for the plasma current, the
+        solenoid rate of change and beta_N; effective sample size of the beam-state reweighting of post hoc 10."""
+    from scipy.stats import spearmanr
+    from scripts import saddle_correction as sc
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    names = list(td.SIGNALS)
+    ix = {n: names.index(n) for n in ("ip_abs", "ref", "sol", "betan", "neutrons")}
+    collected, kept, campaign, t_loss = tv.mast_inputs()
+    cluster = tv.clusters(kept)
+    case, ctrl = tv.cells(collected, tv.MAIN_LEADS, len(names))
+    windows, _ = sc.load_tables()
+    members = set(kept["shot_id"]) | set(kept["k1"]) | set(kept["k2"])
+    cols = ["ip_abs", "ref", "pnbi"]
+    by = td.by_shot(windows[windows["shot_id"].isin(members)][["shot_id", "t_end"] + [f"{c}_mean" for c in cols]],
+                    signals=cols)
+
+    def at(lead, h):
+        hit = np.where((lead >= h - 1e-6) & (lead < h + tv.STEP_MS - 1e-6))[0]
+        return hit[-1] if len(hit) else None
+
+    lines = ["Twin divergence, POST HOC 11 (last before freezing): data-quality sensitivity, outlier roles, arm "
+             "correlation, beam composition by lead and campaign, trips, neutron check, four-cell tables.", ""]
+    # (a)
+    nl = len(tv.MAIN_LEADS)
+    keep = np.ones((len(names), nl, len(collected)), dtype=bool)
+    dropped = np.zeros(nl, dtype=int)
+    for j, (row, lead, *_) in enumerate(collected):
+        lead = np.asarray(lead, dtype=float)
+        tq = float(t_loss[row.shot_id])
+        for i, h in enumerate(tv.MAIN_LEADS):
+            jj = at(lead, h)
+            if jj is None:
+                continue
+            t = tq - lead[jj] / 1000
+            ip_k = [value_at(by, s, t, 0) for s in (row.k1, row.k2)]
+            ref_k = [value_at(by, s, t, 1) for s in (row.k1, row.k2)]
+            if not kept_ok(np.array(ip_k)[:, None], np.array(ref_k)[:, None])[0]:
+                keep[:, i, j] = False
+                dropped[i] += 1
+    far = np.ones((len(names), len(tv.FAR_LEADS), len(collected)), dtype=bool)
+    mask = {("main", "case"): keep, ("main", "placebo"): keep, ("far", "case"): far, ("far", "placebo"): far}
+    res = tv.analyse(collected, cluster, len(names), mask=mask)
+    k160 = tv.MAIN_LEADS.index(160)
+    md, lo, hi, n = median_interval(res[("main", "case")]["dc"][ix["ip_abs"], k160])
+    lines += [f"(a) Kept shot below {KEPT_SHARE:.0%} of its programme: cells dropped at 10 / 160 / 300 ms "
+              f"{dropped[0]:,} / {dropped[k160]:,} / {dropped[-1]:,} triplets. Primary map rerun:"]
+    lines += tv.map_text("data-quality sensitivity", res, tv.verdicts(res, names), names)
+    lines.append(f"  plasma current at 160 ms: median {md:+.0f} A ({lo:+.0f} to {hi:+.0f}); {n:,} clusters")
+    # (b)
+    dc_case = tv.cluster_values(case, cluster)
+    lines += ["", "(b) Largest |measured - programmed| among L, K1, K2 for the triplets of post hoc 8 (e) (kA):"]
+    for h in (160, 10):
+        k = tv.MAIN_LEADS.index(h)
+        roles = {"L": 0, "K1": 0, "K2": 0, "unknown": 0}
+        rows_txt = []
+        for j in top_triplets(dc_case[ix["ip_abs"], k], case[ix["ip_abs"], k], cluster, n_top):
+            row, lead, *_ = collected[j]
+            lead = np.asarray(lead, dtype=float)
+            t = float(t_loss[row.shot_id]) - lead[at(lead, h)] / 1000
+            te = [(value_at(by, s, t, 0) - abs(value_at(by, s, t, 1))) / 1e3 for s in (row.shot_id, row.k1, row.k2)]
+            role = ("L", "K1", "K2")[int(np.nanargmax(np.abs(te)))] if np.isfinite(te).any() else "unknown"
+            roles[role] += 1
+            rows_txt.append(f"{row.shot_id}: {te[0]:+.0f} / {te[1]:+.0f} / {te[2]:+.0f} -> {role}")
+        lines.append(f"  {h} ms: largest is L {roles['L']}, K1 {roles['K1']}, K2 {roles['K2']}, unknown "
+                     f"{roles['unknown']}")
+        lines += ["    " + x for x in rows_txt]
+    # (c)
+    lines += ["", "(c) Rank correlation of case (L-K1) and placebo (K1-K2) plasma-current differences across "
+              "triplets (whole-cluster bootstrap):"]
+    for h in (10, 100, 160):
+        k = tv.MAIN_LEADS.index(h)
+        a, b = case[ix["ip_abs"], k], ctrl[ix["ip_abs"], k]
+        ok = np.isfinite(a) & np.isfinite(b)
+
+        def rho(i, a=a, b=b, ok=ok):
+            i = i[ok[i]]
+            return spearmanr(a[i], b[i])[0] if len(i) > 2 else np.nan
+        r_lo, r_hi = cluster_boot(cluster, rho)
+        lines.append(f"  {h:>3} ms: rho {spearmanr(a[ok], b[ok])[0]:+.3f} ({r_lo:+.3f} to {r_hi:+.3f}); "
+                     f"{int(ok.sum()):,} triplets")
+    # beam values per lead
+    def beams_at(h):
+        out, idx = [], []
+        for j, (row, lead, *_) in enumerate(collected):
+            lead = np.asarray(lead, dtype=float)
+            jj = int(np.argmax(lead)) if h == "first" else at(lead, h)
+            if jj is None:
+                out.append((np.nan,) * 3)
+                idx.append(None)
+                continue
+            t = float(t_loss[row.shot_id]) - lead[jj] / 1000
+            out.append(tuple(value_at(by, s, t, 2) for s in (row.shot_id, row.k1, row.k2)))
+            idx.append(jj)
+        st_c = np.array([beam_state(b[0], b[1]) for b in out])
+        st_p = np.array([beam_state(b[1], b[2]) for b in out])
+        return st_c, st_p, idx
+
+    lines += ["", "(d) Beam-discordant triplets, share with the beam in the later shot (0.1 MW):"]
+    states = {}
+    for h in ("first",) + tuple(beam_leads):
+        st_c, st_p, idx = beams_at(h)
+        states[h] = (st_c, st_p, idx)
+        b_lo, b_hi = cluster_boot(cluster, lambda i: later_on_share(st_c[i]) - later_on_share(st_p[i]))
+        n_c, n_p = int(np.isin(st_c, FOUR[2:]).sum()), int(np.isin(st_p, FOUR[2:]).sum())
+        label = "first common window" if h == "first" else f"{h} ms"
+        lines.append(f"  {label:<19} case {later_on_share(st_c):.3f} of {n_c:,}, placebo {later_on_share(st_p):.3f} of "
+                     f"{n_p:,}; difference {later_on_share(st_c) - later_on_share(st_p):+.3f} ({b_lo:+.3f} to "
+                     f"{b_hi:+.3f})")
+    st_c, st_p, idx160 = states[160]
+    camp = np.array([campaign.get(int(r.shot_id), "Unknown") for r, *_ in collected])
+    lines.append("  by campaign at 160 ms:")
+    for cname in sorted(set(camp)):
+        sel = camp == cname
+        n_c, n_p = int(np.isin(st_c[sel], FOUR[2:]).sum()), int(np.isin(st_p[sel], FOUR[2:]).sum())
+        lines.append(f"    {cname:<8} case {later_on_share(st_c[sel]):.3f} of {n_c:,}, placebo "
+                     f"{later_on_share(st_p[sel]):.3f} of {n_p:,}")
+    # (e)
+    lines += ["", "(e) Beam-discordant at 160 ms: did the shot without the beam have it earlier in the common "
+              "flat-top windows (at least 0.1 MW in any window)?"]
+    for arm, st, pair in (("case", st_c, (0, 1)), ("placebo", st_p, (1, 2))):
+        for name in FOUR[2:]:
+            sel = np.where(st == name)[0]
+            off_pos = pair[1] if name == "later on, earlier off" else pair[0]
+            earlier = 0
+            for j in sel:
+                row, lead, *_ = collected[j]
+                lead = np.asarray(lead, dtype=float)
+                tq = float(t_loss[row.shot_id])
+                shot = (row.shot_id, row.k1, row.k2)[off_pos]
+                vals = [value_at(by, shot, tq - x / 1000, 2) for x in lead if x >= lead[idx160[j]]]
+                earlier += int(np.nanmax(vals) >= BEAM_OFF_W) if np.isfinite(vals).any() else 0
+            lines.append(f"  {arm:<8} {name:<22} {len(sel):,}; the shot without the beam had it earlier in "
+                         f"{earlier:,}")
+    # (f), (g)
+    sol_rate = np.full((2, len(collected)), np.nan)
+    for j, (row, lead, c, kd) in enumerate(collected):
+        lead = np.asarray(lead, dtype=float)
+        a160, a180 = at(lead, 160), at(lead, 180)
+        if a160 is not None and a180 is not None:
+            sol_rate[0, j] = (c[a160, ix["sol"]] - c[a180, ix["sol"]]) / 0.02
+            sol_rate[1, j] = (kd[a160, ix["sol"]] - kd[a180, ix["sol"]]) / 0.02
+    quantities = (("neutron rate (1/s)", case[ix["neutrons"], k160], ctrl[ix["neutrons"], k160]),
+                  ("plasma current (A)", case[ix["ip_abs"], k160], ctrl[ix["ip_abs"], k160]),
+                  ("solenoid rate (A/s)", sol_rate[0], sol_rate[1]),
+                  ("beta_N", case[ix["betan"], k160], ctrl[ix["betan"], k160]))
+    lines += ["", "(f, g) Four beam states at 160 ms (0.1 MW): case and placebo medians (triplets with a value), "
+              "case minus placebo (whole-cluster bootstrap):"]
+    for qname, vc, vp in quantities:
+        lines.append(f"  {qname}:")
+        for name in FOUR:
+            a, b = vc[(st_c == name) & np.isfinite(vc)], vp[(st_p == name) & np.isfinite(vp)]
+            if not len(a) or not len(b):
+                continue
+
+            def diff(i, name=name, vc=vc, vp=vp):
+                x, y = vc[i][(st_c[i] == name)], vp[i][(st_p[i] == name)]
+                x, y = x[np.isfinite(x)], y[np.isfinite(y)]
+                return np.median(x) - np.median(y) if len(x) and len(y) else np.nan
+            d_lo, d_hi = cluster_boot(cluster, diff)
+            lines.append(f"    {name:<22} case {np.median(a):+.4g} ({len(a):,}), placebo {np.median(b):+.4g} "
+                         f"({len(b):,}); difference {np.median(a) - np.median(b):+.4g} ({d_lo:+.4g} to {d_hi:+.4g})")
+    ip_c, ip_p = case[ix["ip_abs"], k160], ctrl[ix["ip_abs"], k160]
+    ok_c, ok_p = np.isfinite(ip_c), np.isfinite(ip_p)
+    w = np.zeros(len(ip_c))
+    for name in STATES:
+        pc, pp = np.mean(st_c[ok_c] == name), np.mean(st_p[ok_p] == name)
+        if pc > 0:
+            w[(st_c == name) & ok_c] = pp / pc
+    lines.append(f"  reweighting of post hoc 10 at 160 ms: effective sample size {ess(w):,.0f} of {int(ok_c.sum()):,} "
+                 f"case triplets; largest weight {w.max():.2f}")
+    out = "\n".join(lines)
+    with open(os.path.join(folder, "posthoc11.txt"), "w") as f:
+        f.write(out + "\n")
+    print(out)
+    for i in range(0, len(out), 3400):
+        notify.send(f"Twin divergence, post hoc 11 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--synthetic", action="store_true")
@@ -1434,6 +1640,7 @@ if __name__ == "__main__":
     ap.add_argument("--summary-flags", action="store_true")
     ap.add_argument("--kelly-beam", action="store_true")
     ap.add_argument("--shift-figure", action="store_true")
+    ap.add_argument("--final-checks", action="store_true")
     args = ap.parse_args()
     if args.synthetic:
         print("\n".join(synthetic_check()))
@@ -1459,5 +1666,7 @@ if __name__ == "__main__":
         kelly_beam_levels()
     elif args.shift_figure:
         shift_figure()
+    elif args.final_checks:
+        final_checks()
     else:
         main()

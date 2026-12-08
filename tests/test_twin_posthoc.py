@@ -145,3 +145,11 @@ def test_standardised_median_and_boot():
     assert np.isclose(tp.later_on_share(np.array(["later on, earlier off"] * 3 + ["later off, earlier on"])), 0.75)
     lo, hi = tp.cluster_boot(np.array([0, 0, 1, 1]), lambda i: float(len(i)), n_boot=50)
     assert lo == hi == 4.0
+
+
+def test_ess_and_kept_ok():
+    assert np.isclose(tp.ess([1, 1, 1, 1]), 4.0)
+    assert tp.ess([1, 0, 0, 0]) == 1.0
+    ip = np.array([[700.0, 500.0, np.nan], [700.0, 700.0, 700.0]])
+    ref = np.array([[700.0, 700.0, 700.0], [-700.0, 700.0, np.nan]])
+    assert list(tp.kept_ok(ip, ref)) == [True, False, True]
