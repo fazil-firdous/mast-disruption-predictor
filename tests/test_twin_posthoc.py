@@ -51,3 +51,19 @@ def test_spearman_interval_and_case_skew():
 def test_mean_interval():
     m, lo, hi, n = tp.mean_interval(np.r_[np.arange(10.0), np.nan], n_boot=200)
     assert n == 10 and m == 4.5 and lo <= m <= hi
+
+
+def test_correlation_lines():
+    names = list(tp.td.SIGNALS)
+    rng = np.random.default_rng(0)
+    dc = rng.normal(size=(len(names), 1, 80))
+    res = {("main", "case"): {"dc": dc}, ("main", "placebo"): {"dc": dc}}
+    lines = tp.correlation_lines(res, names, 0)
+    assert len(lines) == 6 and "case" in lines[0] and "placebo" in lines[3]
+
+
+def test_split_by_zero():
+    ref = np.array([0.0, 0.0, 5.0, np.nan, 0.0])
+    ip = np.array([1.0, 2.0, 3.0, 4.0, np.nan])
+    parts = tp.split_by_zero(ref, ip)
+    assert list(parts["zero"]) == [1.0, 2.0] and list(parts["non-zero"]) == [3.0]

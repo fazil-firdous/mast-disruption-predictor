@@ -413,6 +413,42 @@ def beam_checks():
         notify.send(f"Twin divergence, post hoc 2 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
 
 
+def correlation_lines(res, names, k):
+    """Rank correlations of the tracking-error difference with the beam-power and solenoid-current differences, and of
+    beam power with solenoid current, at lead index k, for the case and the placebo."""
+    i_ip, i_ref, i_nbi, i_sol = (names.index(n) for n in ("ip_abs", "ref", "pnbi", "sol"))
+    lines = []
+    for arm in ("case", "placebo"):
+        dc = res[("main", arm)]["dc"]
+        track = dc[i_ip, k] - dc[i_ref, k]
+        for label, x, y in (("tracking error vs beam power", track, dc[i_nbi, k]),
+                            ("tracking error vs solenoid current", track, dc[i_sol, k]),
+                            ("beam power vs solenoid current", dc[i_nbi, k], dc[i_sol, k])):
+            rho, lo, hi, n = spearman_interval(x, y)
+            lines.append(f"  {arm:<8} {label:<36} rho {rho:+.3f} ({lo:+.3f} to {hi:+.3f}); {n:,} clusters")
+    return lines
+
+
+def beam_placebo(leads=(10, 50, 100, 160, 200)):
+    """POST HOC 4: the correlations of POST HOC 2 (a) for the placebo K1 - K2 beside the case, per lead. If kept pairs
+    show the same association, it is a property of repeat discharges, not of the loss."""
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    names = list(td.SIGNALS)
+    collected, kept, _, _ = tv.mast_inputs()
+    res = tv.analyse(collected, tv.clusters(kept), len(names), n_flips=100, n_boot=0)
+    lines = ["Twin divergence, POST HOC 4: rank correlations across clusters, case L - K1 against placebo K1 - K2 "
+             "(cluster bootstrap 2,000).", ""]
+    for h in leads:
+        lines.append(f"{h} ms:")
+        lines += correlation_lines(res, names, tv.MAIN_LEADS.index(h))
+    out = "\n".join(lines)
+    with open(os.path.join(folder, "posthoc4.txt"), "w") as f:
+        f.write(out + "\n")
+    print(out)
+    for i in range(0, len(out), 3400):
+        notify.send(f"Twin divergence, post hoc 4 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
+
+
 def mean_interval(x, n_boot=N_BOOT, seed=42):
     """(mean, 2.5%, 97.5%, n) of cluster values x, resampling clusters."""
     x = np.asarray(x, dtype=float)
@@ -456,12 +492,51 @@ def ref_check(leads=(10, 50, 100, 160, 200)):
     notify.send("Twin divergence, post hoc 3\n\n" + out[:3800])
 
 
+def split_by_zero(ref, ip):
+    """Plasma-current cluster values split by whether the programmed-current cluster difference is exactly zero:
+    {"zero": values, "non-zero": values}, finite pairs only."""
+    ref, ip = np.asarray(ref, dtype=float), np.asarray(ip, dtype=float)
+    ok = np.isfinite(ref) & np.isfinite(ip)
+    return {"zero": ip[ok & (ref == 0)], "non-zero": ip[ok & (ref != 0)]}
+
+
+def zero_programme(leads=(10, 50, 100, 160, 200)):
+    """POST HOC 5 (after POST HOC 3): the plasma-current difference only in clusters whose programmed-current
+    difference is exactly zero at the lead, against the other clusters, for the case and the placebo. The programme is
+    set before the shot, so this split does not condition on the outcome. If the case difference stays in the
+    exactly-matched clusters, a programme residual cannot carry it."""
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    names = list(td.SIGNALS)
+    i_ip, i_ref = names.index("ip_abs"), names.index("ref")
+    collected, kept, _, _ = tv.mast_inputs()
+    res = tv.analyse(collected, tv.clusters(kept), len(names), n_flips=100, n_boot=0)
+    lines = ["Twin divergence, POST HOC 5: plasma-current difference (A) in clusters with an exactly zero "
+             "programmed-current difference against the rest (median and mean; cluster bootstrap 2,000).", ""]
+    for h in leads:
+        k = tv.MAIN_LEADS.index(h)
+        lines.append(f"  {h} ms:")
+        for arm in ("case", "placebo"):
+            dc = res[("main", arm)]["dc"]
+            for part, v in split_by_zero(dc[i_ref, k], dc[i_ip, k]).items():
+                md, mlo, mhi, n = median_interval(v)
+                m, lo, hi, _ = mean_interval(v)
+                lines.append(f"    {arm:<8} {part:<8} median {md:+.1f} ({mlo:+.1f} to {mhi:+.1f}), mean {m:+.1f} "
+                             f"({lo:+.1f} to {hi:+.1f}); {n:,} clusters")
+    out = "\n".join(lines)
+    with open(os.path.join(folder, "posthoc5.txt"), "w") as f:
+        f.write(out + "\n")
+    print(out)
+    notify.send("Twin divergence, post hoc 5\n\n" + out[:3800])
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--synthetic", action="store_true")
     ap.add_argument("--bias-low", action="store_true")
     ap.add_argument("--beam-checks", action="store_true")
     ap.add_argument("--ref-check", action="store_true")
+    ap.add_argument("--beam-placebo", action="store_true")
+    ap.add_argument("--zero-programme", action="store_true")
     args = ap.parse_args()
     if args.synthetic:
         print("\n".join(synthetic_check()))
@@ -471,5 +546,9 @@ if __name__ == "__main__":
         beam_checks()
     elif args.ref_check:
         ref_check()
+    elif args.beam_placebo:
+        beam_placebo()
+    elif args.zero_programme:
+        zero_programme()
     else:
         main()

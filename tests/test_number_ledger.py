@@ -35,3 +35,11 @@ def test_direction_words():
     d = {r["number"]: r for r in rows}
     assert d["115"]["status"] == "exact, other sign" and "late" in d["115"]["direction"]
     assert "above" in d["+923"]["direction"]
+
+
+def test_e_notation_rounded():
+    src = [(6.464e-06, 0, False, "6.464e-06", "s.txt", 1), (-3.364e-07, 0, False, "-3.364e-07", "s.txt", 2)]
+    assert nl.match("+6.46e-6", src)[0] == "rounded"
+    assert nl.match("-3.4e-7", src)[0] == "rounded"
+    assert nl.match("+6.5e-6", src)[0] == "rounded"
+    assert nl.match("+6.47e-6", src)[0] == "NO SOURCE"

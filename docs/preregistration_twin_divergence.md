@@ -378,4 +378,19 @@ at commit 76377fc (amendment 9 code), so the check is informative.
 - **Third post-hoc item** (`--ref-check`, after the outside review of the draft): the programmed-current difference
   per lead (mean and median with intervals), to show how much of the plasma-current difference the programme can
   carry; a 1% programme tolerance (about 7 kA) cannot exclude a residual of 0.9 kA.
+- **Fourth post-hoc item** (`--beam-placebo`): the rank correlations of the second set computed for the placebo
+  K1 - K2 beside the case at 10, 50, 100, 160 and 200 ms, so that the association of the plasma-current tracking
+  error with beam power is read against kept pairs, as every other result here is.
+- **Fifth post-hoc item** (`--zero-programme`, after the third): the plasma-current difference in clusters whose
+  programmed-current difference is exactly zero at the lead, against the rest, case and placebo (median and mean with
+  cluster-bootstrap intervals). The programme is fixed before the shot, so the split does not condition on the outcome.
+- **Matching check not evaluable.** The programmed current, mapped as the matching check, has zero scale at every cell
+  (most matched pairs have identical programmes), so the check could not run, like the far-lead check. The matching
+  evidence on MAST is the per-cell mismatch table and the third and fifth post-hoc items.
+- **Order of the map run and amendments 10-11 (recorded exactly).** The map run started at 13:42 UTC at commit
+  76377fc, whose code holds amendments 1-9. Amendment 10 (c8e3fd0, code 7a2e034) and amendment 11 (ddfc718, code
+  5b24ab9, bug fix eddc6f9) were committed while it ran, before its first map output was read at 14:46 UTC. They act
+  on the secondary maps, the labels and the reporting, which were computed afterwards from the saved map; the
+  reproduction check reran the map at the later commit and reproduced every categorical decision. The 2026-12-07
+  NOTES entry's "amendments 1-11, frozen before the run" should read "frozen before any map output was read".
 - **Figure 1** (`scripts/twin_figure.py`) draws the saved tables only; it computes no statistic.
