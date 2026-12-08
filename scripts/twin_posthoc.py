@@ -1046,6 +1046,157 @@ def referee_checks(shift_leads=(10, 100, 160), n_top=20):
         notify.send(f"Twin divergence, post hoc 8 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
 
 
+EXPERIMENT_WORDS = ("deliberate", "intentional", "vde", "perturb", "kick")  # fixed before post hoc 8 was read
+TECHNICAL_WORDS = ("test", "ramp", "trip", "fault")  # reported only
+TRIM = 0.10  # trimmed mean, chosen before the shift function was read
+FLAG_TRIGGER = 3  # experiment-flagged among the 20 largest clusters at either lead -> sensitivity map without them
+
+
+def trimmed_mean(x, cut=TRIM):
+    from scipy.stats import trim_mean
+    x = np.asarray(x, dtype=float)
+    x = x[np.isfinite(x)]
+    return float(trim_mean(x, cut)) if len(x) else np.nan
+
+
+def paired_trimmed(a, b, n_boot=N_BOOT, seed=42):
+    """(trimmed mean a, of b, a minus b, 2.5%, 97.5%) with a paired cluster bootstrap."""
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    rng = np.random.default_rng(seed)
+    draws = []
+    for _ in range(n_boot):
+        t = rng.integers(0, len(a), len(a))
+        draws.append(trimmed_mean(a[t]) - trimmed_mean(b[t]))
+    lo, hi = np.nanpercentile(draws, [2.5, 97.5])
+    ta, tb = trimmed_mean(a), trimmed_mean(b)
+    return ta, tb, ta - tb, float(lo), float(hi)
+
+
+def words_in(text, words):
+    t = str(text or "").lower()
+    return [w for w in words if w in t]
+
+
+def top_triplets(dc_row, case_row, cluster, n_top=20):
+    """Indices of the triplets shown by post hoc 8 (e): for the n_top clusters with the largest |cluster value|, the
+    triplet with the largest |L - K1|."""
+    top = np.argsort(-np.nan_to_num(np.abs(dc_row), nan=-1))[:n_top]
+    out = []
+    for cl in top:
+        idx = np.where((cluster == cl) & np.isfinite(case_row))[0]
+        if len(idx):
+            out.append(int(idx[np.argmax(np.abs(case_row[idx]))]))
+    return out
+
+
+def summary_and_flags(leads=(10, 50, 100, 160, 200), thresholds=(0.05e6, 0.1e6, 0.2e6)):
+    """POST HOC 9 (rules fixed before post hoc 8 was read; changes no class):
+    (a) 10% trimmed mean of the plasma-current cluster difference, case L-K1, placebo K1-K2 and case minus placebo
+        (paired cluster bootstrap): the one extra summary, chosen before the shift function was read;
+    (b) beam states at 160 ms at three thresholds (0.05, 0.1, 0.2 MW), case and placebo;
+    (c) own plasma-current change, window ending 10 ms minus window ending 30 ms before L's loss (positive = rose
+        towards the loss), for L, K1 and K2 at the same times;
+    (d) post-shot comments: lost shots whose comment has an experiment word (EXPERIMENT_WORDS) or a technical word;
+        among the triplets of post hoc 8 (e); if at least FLAG_TRIGGER of the 20 at either lead carry an experiment
+        word, the primary map is rerun without every triplet whose L carries one (sensitivity, post hoc)."""
+    from scripts import saddle_correction as sc
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    names = list(td.SIGNALS)
+    i_ip = names.index("ip_abs")
+    collected, kept, campaign, t_loss = tv.mast_inputs()
+    cluster = tv.clusters(kept)
+    case, ctrl = tv.cells(collected, tv.MAIN_LEADS, len(names))
+    dc = {"case": tv.cluster_values(case, cluster), "placebo": tv.cluster_values(ctrl, cluster)}
+    lines = ["Twin divergence, POST HOC 9: trimmed mean, beam thresholds, own current change and post-shot flags "
+             "(rules fixed before post hoc 8 was read; plasma current in A).", "",
+             f"(a) {TRIM:.0%} trimmed mean of the cluster difference; case L-K1, placebo K1-K2, case minus placebo "
+             "(paired cluster bootstrap):"]
+    for h in leads:
+        k = tv.MAIN_LEADS.index(h)
+        ta, tb, d, lo, hi = paired_trimmed(dc["case"][i_ip, k], dc["placebo"][i_ip, k])
+        lines.append(f"  {h:>3} ms: case {ta:+.0f}, placebo {tb:+.0f}; difference {d:+.0f} ({lo:+.0f} to {hi:+.0f})")
+    windows, _ = sc.load_tables()
+    members = set(kept["shot_id"]) | set(kept["k1"]) | set(kept["k2"])
+    by = td.by_shot(windows[windows["shot_id"].isin(members)][["shot_id", "t_end", "ip_abs_mean", "pnbi_mean"]],
+                    signals=["ip_abs", "pnbi"])
+    beams, ip_c, ip_p, own = [], [], [], {"L": [], "K1": [], "K2": []}
+    for (row, lead, c, kd) in collected:
+        lead = np.asarray(lead, dtype=float)
+        tq = float(t_loss[row.shot_id])
+
+        def at(h):
+            hit = np.where((lead >= h - 1e-6) & (lead < h + tv.STEP_MS - 1e-6))[0]
+            return hit[-1] if len(hit) else None
+
+        j160, j10, j30 = at(160), at(10), at(30)
+        if j160 is not None:
+            t = tq - lead[j160] / 1000
+            beams.append(tuple(value_at(by, s, t, 1) for s in (row.shot_id, row.k1, row.k2)))
+            ip_c.append(c[j160, i_ip])
+            ip_p.append(kd[j160, i_ip])
+        else:
+            beams.append((np.nan,) * 3), ip_c.append(np.nan), ip_p.append(np.nan)
+        for key, shot in (("L", row.shot_id), ("K1", row.k1), ("K2", row.k2)):
+            if j10 is not None and j30 is not None:
+                t10, t30 = tq - lead[j10] / 1000, tq - lead[j30] / 1000
+                own[key].append(value_at(by, shot, t10, 0) - value_at(by, shot, t30, 0))
+            else:
+                own[key].append(np.nan)
+    ip_c, ip_p = np.asarray(ip_c), np.asarray(ip_p)
+    lines += ["", "(b) Beam states at 160 ms by threshold (triplets; plasma-current difference median):"]
+    for thr in thresholds:
+        lines.append(f"  on = at least {thr / 1e6:.2f} MW:")
+        for arm, pairs, ip in (("case L vs K1", [(b[0], b[1]) for b in beams], ip_c),
+                               ("placebo K1 vs K2", [(b[1], b[2]) for b in beams], ip_p)):
+            st = np.array([beam_state(x, y, thr) for x, y in pairs])
+            parts = []
+            for name in ("both on", "both off", "later on, earlier off", "later off, earlier on"):
+                sel = (st == name) & np.isfinite(ip)
+                md = f"{np.median(ip[sel]):+.0f}" if sel.any() else "-"
+                parts.append(f"{name} {int((st == name).sum()):,} ({md})")
+            lines.append(f"    {arm:<17} " + "; ".join(parts))
+    lines += ["", "(c) Own plasma-current change, window ending 10 ms minus window ending 30 ms before L's loss "
+              "(positive = rose towards the loss):"]
+    for key, v in own.items():
+        v = np.asarray(v, dtype=float)
+        v = v[np.isfinite(v)]
+        lines.append(f"  {key:<3} median {np.median(v):+.0f}; quartiles {np.percentile(v, 25):+.0f} to "
+                     f"{np.percentile(v, 75):+.0f}; above +5 kA {np.mean(v > 5000):.1%}, below -5 kA "
+                     f"{np.mean(v < -5000):.1%}; {len(v):,} triplets")
+    comments = comment_table()
+    exp = np.array([bool(words_in(comments.get(int(r.shot_id)), EXPERIMENT_WORDS)) for r, *_ in collected])
+    tech = np.array([bool(words_in(comments.get(int(r.shot_id)), TECHNICAL_WORDS)) for r, *_ in collected])
+    lines += ["", f"(d) Post-shot comments of the lost shots ({len(comments):,} comments available): experiment words "
+              f"{', '.join(EXPERIMENT_WORDS)}; technical words {', '.join(TECHNICAL_WORDS)}.",
+              f"  all triplets: experiment-flagged {int(exp.sum()):,} of {len(exp):,}; technical-flagged "
+              f"{int(tech.sum()):,}"]
+    trigger = False
+    for h in (160, 10):
+        k = tv.MAIN_LEADS.index(h)
+        idx = top_triplets(dc["case"][i_ip, k], case[i_ip, k], cluster)
+        n_exp = int(exp[idx].sum())
+        trigger |= n_exp >= FLAG_TRIGGER
+        shots = ", ".join(str(int(collected[j][0].shot_id)) for j in idx)
+        lines.append(f"  20 largest at {h} ms: experiment-flagged {n_exp}, technical-flagged {int(tech[idx].sum())}; "
+                     f"lost shots {shots}")
+    if trigger:
+        keep = np.where(~exp)[0]
+        sub = [collected[i] for i in keep]
+        res = tv.analyse(sub, tv.clusters(kept.iloc[keep]), len(names))
+        lines += ["", f"  rule met (at least {FLAG_TRIGGER} experiment-flagged among 20): primary map without the "
+                  f"{int(exp.sum()):,} experiment-flagged triplets (sensitivity, post hoc):"]
+        lines += tv.map_text("without experiment-flagged", res, tv.verdicts(res, names), names)
+    else:
+        lines.append(f"  rule not met (fewer than {FLAG_TRIGGER} experiment-flagged among 20 at both leads): "
+                     "no sensitivity map")
+    out = "\n".join(lines)
+    with open(os.path.join(folder, "posthoc9.txt"), "w") as f:
+        f.write(out + "\n")
+    print(out)
+    for i in range(0, len(out), 3400):
+        notify.send(f"Twin divergence, post hoc 9 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--synthetic", action="store_true")
@@ -1057,6 +1208,7 @@ if __name__ == "__main__":
     ap.add_argument("--tail", action="store_true")
     ap.add_argument("--closeness", action="store_true")
     ap.add_argument("--referee", action="store_true")
+    ap.add_argument("--summary-flags", action="store_true")
     args = ap.parse_args()
     if args.synthetic:
         print("\n".join(synthetic_check()))
@@ -1076,5 +1228,7 @@ if __name__ == "__main__":
         closeness_checks()
     elif args.referee:
         referee_checks()
+    elif args.summary_flags:
+        summary_and_flags()
     else:
         main()

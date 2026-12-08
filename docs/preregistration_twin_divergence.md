@@ -424,3 +424,13 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   difference per state; the lost and kept shots' own plasma-current change from 30 to 10 ms; the largest clusters
   with shot numbers and the lost shot's post-shot comment, to be read by eye. Descriptive; no class changes.
 - **Figure 1** (`scripts/twin_figure.py`) draws the saved tables only; it computes no statistic.
+- **Ninth post-hoc item** (`--summary-flags`; its rules were fixed and committed on 8 Dec before the output of
+  post hoc 8 was read, after an outside review asked for them in advance). The median stays the effect size. The one
+  extra summary is the 10% trimmed mean of the plasma-current cluster difference (case, placebo and case minus
+  placebo, paired cluster bootstrap); it will be reported in the text only if the shift function of post hoc 8 shows a
+  near-constant shift, otherwise in the supplement. Beam states at 160 ms at three thresholds (0.05, 0.1 and 0.2 MW).
+  Sign convention for the pre-loss change: window ending 10 ms minus window ending 30 ms before L's loss, positive
+  means the current rose towards the loss; reported for L, K1 and K2. Post-shot comment flags: experiment words
+  (deliberate, intentional, vde, perturb, kick) and technical words (test, ramp, trip, fault, reported only); if at
+  least 3 of the 20 largest clusters at 160 ms or at 10 ms carry an experiment word, the primary map is rerun without
+  every experiment-flagged triplet, as a labelled sensitivity. Descriptive; no class changes.
