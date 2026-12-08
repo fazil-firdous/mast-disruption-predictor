@@ -381,4 +381,10 @@ at commit 76377fc (amendment 9 code), so the check is informative.
 - **Fourth post-hoc item** (`--beam-placebo`): the rank correlations of the second set computed for the placebo
   K1 - K2 beside the case at 10, 50, 100, 160 and 200 ms, so that the association of the plasma-current tracking
   error with beam power is read against kept pairs, as every other result here is.
+- **Fifth post-hoc item** (`--zero-programme`, after the third): the plasma-current difference in clusters whose
+  programmed-current difference is exactly zero at the lead, against the rest, case and placebo (median and mean with
+  cluster-bootstrap intervals). The programme is fixed before the shot, so the split does not condition on the outcome.
+- **Matching check not evaluable.** The programmed current, mapped as the matching check, has zero scale at every cell
+  (most matched pairs have identical programmes), so the check could not run, like the far-lead check. The matching
+  evidence on MAST is the per-cell mismatch table and the third and fifth post-hoc items.
 - **Figure 1** (`scripts/twin_figure.py`) draws the saved tables only; it computes no statistic.

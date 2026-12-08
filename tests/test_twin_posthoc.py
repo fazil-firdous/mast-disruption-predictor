@@ -60,3 +60,10 @@ def test_correlation_lines():
     res = {("main", "case"): {"dc": dc}, ("main", "placebo"): {"dc": dc}}
     lines = tp.correlation_lines(res, names, 0)
     assert len(lines) == 6 and "case" in lines[0] and "placebo" in lines[3]
+
+
+def test_split_by_zero():
+    ref = np.array([0.0, 0.0, 5.0, np.nan, 0.0])
+    ip = np.array([1.0, 2.0, 3.0, 4.0, np.nan])
+    parts = tp.split_by_zero(ref, ip)
+    assert list(parts["zero"]) == [1.0, 2.0] and list(parts["non-zero"]) == [3.0]

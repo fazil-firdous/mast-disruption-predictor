@@ -2747,3 +2747,26 @@ labelled, changes no class; reported either way, as planned before it ran).
 - **Figure 1 (MAST)** drawn from the saved tables: placebo panel without any significant cell; faint same-sign shading
   in the placebo for density, Greenwald fraction, beta_N, radiated power and locked mode (K1 above K2, below the
   critical value at every lead), consistent with mild shot-order drift that the case shares.
+
+## 2026-12-08 - Twin divergence, post hoc 3: the programmed-current residual is the same in kept pairs
+
+Post hoc (after the map and the outside review); changes no class. `scripts/twin_posthoc.py --ref-check`.
+- **Why.** The programmed current, the matching check, had zero scale at every cell: most matched pairs have identical
+  programmes, so the median difference is exactly zero and T is undefined. The check designed to show the match could
+  not run. A 1% programme tolerance (about 7 kA) also cannot exclude a residual of 0.9 kA. So the programmed-current
+  difference itself is summarised by its mean.
+- **Result.** Exactly zero in 72-83% of clusters at every lead shown (median 0). Mean programmed-current difference at
+  160 ms: case L - K1 +952.5 A (-55.0 to +1,940.2), placebo K1 - K2 +918.3 A (-26.1 to +1,915.4). Mean measured
+  plasma-current difference at 160 ms: case +4,534 A (+2,245 to +7,107), placebo -267 A (-2,878 to +2,276). At 100 ms:
+  programme +355.3 A against +324.6 A, measured +5,930 A against -175 A. At 200 ms: programme +486.9 A against
+  +1,161.9 A (+22.1 to +2,306.0), measured +3,398 A against +414 A.
+- **Reading.** Kept pairs carry the same mean programme residual as the case pairs, but show no measured difference;
+  in the case, the measured difference is several times the programme residual. A programme residual of this size does
+  not account for the case's plasma-current difference. The measured mean (4.5 kA at 160 ms, 14.9 kA at 10 ms) is far
+  above the median (0.9 kA at 160 ms): the difference is heavy-tailed. Design lesson for the paper: a median-based
+  scale cannot check a matching variable whose differences are mostly exactly zero; a mean or the share of non-zero
+  clusters can.
+- **Next (post hoc 5, `--zero-programme`).** The plasma-current difference only in clusters whose programmed-current
+  difference is exactly zero at the lead, against the rest, case and placebo. The programme is set before the shot, so
+  the split does not condition on the outcome. If the case difference stays in the exactly matched clusters, no
+  programme residual can carry it.
