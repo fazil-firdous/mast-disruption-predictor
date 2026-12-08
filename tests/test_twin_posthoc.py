@@ -46,3 +46,8 @@ def test_spearman_interval_and_case_skew():
     dc = np.exp(rng.normal(0, 1, (1, 3, 200)))  # positively skewed
     res = {("main", "case"): {"dc": dc}, ("main", "placebo"): {"dc": -dc}}
     assert tp.case_skew(res, 0) > 1 and tp.tv.placebo_skew(res, 0) < -1
+
+
+def test_mean_interval():
+    m, lo, hi, n = tp.mean_interval(np.r_[np.arange(10.0), np.nan], n_boot=200)
+    assert n == 10 and m == 4.5 and lo <= m <= hi
