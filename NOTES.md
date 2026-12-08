@@ -2949,3 +2949,11 @@ met, no sensitivity map.
   5.9% above 5%, 0.7% and 0.5% above 10%. Pointwise programme differences are uncommon and as common in the placebo
   as in the case; the six of the fifteen largest positive clusters at 160 ms with a programme difference above 5%
   are extremes, not typical cells.
+
+### Post hoc 12 addendum (the last item on the map; rule written down before the run)
+- **Kelly on the 80%-rule set, case minus placebo:** +0.345 (+0.096 to +0.528) at 10 ms, +0.333 (+0.132 to +0.525)
+  at 50 ms; +0.154 (-0.044 to +0.389) at 100 ms, +0.081 (-0.165 to +0.352) at 160 ms, -0.026 at 200 ms. After the
+  rule the excess right tail is confined to the last 50 ms.
+- **Without M7** (519 of 762 clusters, 24 of unknown campaign included): +552 A (-233 to +1,506) against +867 A
+  (+242 to +1,506) with all campaigns (the check reproduces the map's value) -> not resolved without M7, by the rule
+  fixed before the run. The 160 ms contrast is neither shown to be carried by M7 nor resolved without it.
