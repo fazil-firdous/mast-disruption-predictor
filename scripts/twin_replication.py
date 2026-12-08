@@ -197,7 +197,7 @@ def h1_outcome(p, lo, hi, n):
     if p < 0.05:
         return "replicated"
     if hi < REFERENCE:
-        return "not replicated (interval below the main-set case-minus-placebo median)"
+        return "smaller than the main-set benchmark (p >= 0.05 and interval below it)"  # wording: amendment 3
     return "inconclusive"
 
 

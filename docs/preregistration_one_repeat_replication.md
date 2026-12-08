@@ -125,3 +125,29 @@ Sentences for the paper, fixed now (numbers filled in from the output):
 - Unchanged: H1's test against zero, the full sample primary, the no-share and gap subsets as robustness only (each
   with its own union components and the full map), the counts step before the run, and the reporting rules. The
   counts output is added to this file and committed before the run.
+
+## Counts before the run (8 Dec 2026, 14:01 UTC; `--counts`, no difference and no beam share computed or printed)
+- One-repeat pairs: 691; with a common window at 160 ms after L's flat-top start: 437 pairs in 218 clusters.
+- L - K1 shot gap: median 4 (quartiles 1-10), larger than the main set's 2 (1-6); gap at most 6 shots: 285 pairs in
+  156 clusters.
+- Kept shot also in the map: 174 pairs; not: 263 pairs in 130 clusters.
+- Approximate power of H1 (one-sided 5%; SE = 1.2533 x 6.2 kA / sqrt(clusters)): all, 218 clusters, SE 526 A: 54% for
+  +923 A, 31% for +600 A, 19% for +400 A; no shared kept shot, 130 clusters, SE 682 A: 39%, 22%, 15%; gap at most 6,
+  156 clusters, SE 622 A: 44%, 25%, 16%.
+- Every subset has at least 30 clusters, so the cluster condition for H1 holds in each. H2's discordant-pair and
+  contributing-component conditions depend on beam states and are checked in the run.
+- Reading of the counts: the sample is smaller than the 300-450 clusters assumed in amendment 1, so H1 has about
+  even odds of detecting an effect of the main-set size; "inconclusive" is the most likely single outcome, and a
+  null here would say little. The larger gaps mean more room for shot-order drift than in the main set.
+
+## Amendment 3 (8 Dec 2026, after the counts and an outside review; wording and freezing only, no rule changed)
+- The H1 outcome "not replicated" is renamed "smaller than the main-set benchmark": it fires only with p >= 0.05
+  and the interval's upper end below +867 A, and it is a classification against a fixed benchmark, not a failure to
+  find any effect. "Replicated" and "inconclusive" keep their meaning. The paper sentence for it reads: "In the
+  held-out sample the median difference was X A, with an interval below the main-set benchmark (+867 A), and the
+  one-sided test did not reject zero (p): smaller than the main-set benchmark."
+- Freezing: with the counts committed, nothing in this plan or its code changes except a logged bug fix. If an
+  evaluability condition fails in the run (for example fewer than 30 contributing components for H2 in a subset), it
+  is reported as "not evaluable" and the plan is not adjusted to rescue it.
+- Order: post hoc 11 of the map was started at about the same time as the counts and does not touch this sample;
+  neither post hoc 10 nor 11 can change this plan.
