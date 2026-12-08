@@ -497,4 +497,9 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   clusters; the only campaign whose interval excluded zero), the statistic of post hoc 12 (c), 2,000 paired cluster
   draws. Reading: if its 95% interval includes zero, "not resolved without M7" (not "carried by M7"); otherwise
   "present without M7". Nothing further is run on the map after this.
+  Run once at the merged commit 364bd7d (8 Dec, after the replication post hoc and ramp share, which ran at 4386665
+  from 14:41:40 UTC, tree clean). The without-M7 set is every cluster not in M7 (519 of 762), including the 24 of
+  unknown campaign; same paired case-minus-placebo contrast and paired cluster bootstrap. Result: all campaigns +867 A
+  (+242 to +1,506; the check), without M7 +552 A (-233 to +1,506) -> not resolved without M7. The map's analyses end
+  here.
 
