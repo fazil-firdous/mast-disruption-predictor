@@ -2588,8 +2588,12 @@ run). Run started 2026-12-07 13:42 UTC at commit 76377fc (clean tree, script has
 whole-cluster sign flips; bootstrap 400. Reproduction check (amendment 11): categorical decision columns identical
 (85572acdaa9198a3), placebo skewness within 1e-6. Output hashes in robustness.txt.
 
-- **Population:** 3,211 triplets (look-back 30 shots); 3,165 with shared windows form the map, in 933 programme
-  clusters. Loss time 0.332 s (0.281 to 0.374). Shot gaps L-K1 2 (1-6), K1-K2 2 (1-5).
+- **Population (descriptive):** 4,794 lost in the flat-top; 3,902 with at least one earlier kept repeat within 30
+  shots; 3,211 with two (triplets); 3,165 with shared windows form the map, in 933 programme clusters. Recorded share
+  16.8% (two repeats), 17.2% (one), 19.3% (none). Loss time 0.331 s (0.279-0.374) against 0.318 s (one repeat) and
+  0.311 s (none); map group against the rest P(map later) = 0.560 (rank-sum p = 1.8e-11): the map's discharges are
+  lost slightly later, as matching over a long common time favours later losses. Programmed-current peak and
+  campaign mix similar. Shot gaps L-K1 2 (1-6), K1-K2 2 (1-5); both gaps within a factor of two in 48.6%.
 - **Placebo first:** at the case critical value the placebo departed in 0 of 19 signals (95% 0.00-0.18) and 0 of 540
   evaluable cells, in the primary, cell-matched, gap-matched and beam-matched maps alike.
 - **Primary map** (critical |T| 3.30): interpreted first detectable departures in ip_abs 160 ms (L above K1;
@@ -2606,16 +2610,23 @@ whole-cluster sign flips; bootstrap 400. Reproduction check (amendment 11): cate
   therefore consistent with condition drift over longer gaps, not shown to be a precursor.
 - **Programme match per cell (amendment 7):** triplets above 0.10 mismatch, case 0.2-2.3% and placebo 0.2-3.4% across
   leads; medians 0.000.
-- **Window 15 / 30 / 60 shots (not confirmatory):** consistent for every signal by the amendment 7 rule (ip_abs 50,
-  160, 160 ms; prad and lm 10 ms at all three; 859, 933, 976 clusters). Window 30 reproduces the primary triplets.
+- **Window 15 / 30 / 60 shots (not confirmatory):** nested sets (2,521, 3,165, 3,733 analysed triplets; 859, 933,
+  976 clusters); placebo clean in each. Every signal is consistent with the window-30 interval by the amendment 7
+  rule: ip_abs 50, 160, 160 ms, a weak check for this signal because the window-30 interval (0-230 ms) is wide; prad
+  and lm 10 ms at all three, stable, at the last grid cell. Window 30 reproduces the 3,211 triplets; 46 have no
+  shared windows, so 3,165 enter the map (reasons in the post-hoc flow).
 - **Further checks:** block flips give the same three departures; per campaign only M6 (mirnov, mir_lf, mir_tm) and
   M7 (mirnov) show departures, nothing in M5, M8, M9; EFIT both-reconstructed: q95 10 ms (-).
 - **Deviations:** the far-lead family was not evaluable on MAST (0 triplets); drift is checked by the placebo alone
   (protocol, deviations section). Results template changes after the map was seen are recorded there too.
-- **Bias of the first detectable departure (bias grid, descriptive, 720 runs):** 0 of 720 detected runs were more
-  than 10 ms early. A step is found 10 ms late at every onset and amplitude. A linear ramp is found 10-30 ms late at
+- **Bias of the first detectable departure (bias grid, descriptive, 720 runs):** detected in 20 of 20 runs in every
+  one of the 36 conditions; 0 of 720 runs more than 10 ms early. A step is found 10 ms late at every onset and amplitude. A linear ramp is found 10-30 ms late at
   onset 60 ms, 20-60 ms late at 120 ms and 30-115 ms late at 240 ms (median), later for smaller amplitude. The
-  output header's "late by 20-40 ms" described the validation families only; the paper uses the grid.
+  output header's "late by 20-40 ms" described the validation families only; the paper uses the grid, in the main
+  text. Reading for MAST: a first detectable lead of 160 ms is compatible with a true onset up to about 115 ms
+  earlier for the slowest, smallest ramp in the grid; the grid stops at onset 240 ms and is not extrapolated. The
+  bias is one-sided, so "no departure" is not "no early difference". The estimator is left unchanged; one correction
+  cannot know the shape and size.
 - **Reading:** on MAST, matched on the programmed plasma current, no signal departs robustly from earlier kept
   repeats before the loss; the method's calibration held (placebo 0/19 in every map). Post-hoc sizes of the null and
   the plasma-current checks follow (`scripts/twin_posthoc.py`, labelled).
@@ -2636,7 +2647,12 @@ programme clusters; rolling: discharges).
 Murphy decomposition (grouped, pooled): the gain is resolution (e.g. 100-200 ms: 0.1073 -> 0.1170) with reliability
 unchanged (below 0.0001).
 
-- **Reading by the fixed rule:** within seen campaigns the equilibrium values add beyond machine and schedule in every
-  band, with intervals at 10-200 ms and in 3 of 5 seeds at 200-400 ms. Forward in time they add at 50-100 ms in all
-  three rolling steps; at 10-50 ms in two of three; at 100-200 ms they are worse in two of three steps; at 200-400 ms
-  not resolved. So the primary result is a within-campaign statement except at 50-100 ms.
+- **Reading by the fixed rule** (amendment 1, 38b5d9a, fixed before computing; applied to four bands, so four chances
+  for "adds forward"): adding the equilibrium values to machine and schedule inputs improved the Brier score within
+  seen campaigns (about 5-8% of the reference Brier at 10-200 ms in all five seeds; absolute gains +0.004 to +0.011 on
+  reference Brier 0.07-0.15). In rolling-origin tests the gain was positive with intervals at 50-100 ms in all three
+  steps (the only band meeting the rule), positive in all three but resolved in two at 10-50 ms, negative in two of
+  three at 100-200 ms and unresolved at 200-400 ms; no general claim of transfer to later campaigns is made. The three
+  steps are nested and share training data; they are not independent confirmations. The gain is in resolution;
+  reliability is unchanged. This result uses a learner and stays out of the model-free twin divergence paper (one
+  cross-reference at most).
