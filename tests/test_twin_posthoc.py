@@ -35,3 +35,14 @@ def test_informative_nulls_and_predicted_lead():
 def test_median_interval():
     m, lo, hi, n = tp.median_interval(np.r_[np.arange(50.0), np.nan], n_boot=200)
     assert n == 50 and lo <= m <= hi and m == 24.5
+
+
+def test_spearman_interval_and_case_skew():
+    x = np.arange(100.0)
+    rho, lo, hi, n = tp.spearman_interval(x, 2 * x + 1, n_boot=100)
+    assert np.isclose(rho, 1.0) and n == 100 and lo <= rho <= hi + 1e-12
+    assert np.isnan(tp.spearman_interval(x[:10], x[:10])[0])
+    rng = np.random.default_rng(0)
+    dc = np.exp(rng.normal(0, 1, (1, 3, 200)))  # positively skewed
+    res = {("main", "case"): {"dc": dc}, ("main", "placebo"): {"dc": -dc}}
+    assert tp.case_skew(res, 0) > 1 and tp.tv.placebo_skew(res, 0) < -1

@@ -146,6 +146,29 @@ def synthetic_check(amplitudes=(0.5, 1.0, 2.0), seeds=range(20261401, 20261411),
     return lines
 
 
+def bias_low(amplitudes=(0.1, 0.2, 0.3), onsets=(60.0, 120.0, 240.0), seeds=tv.BIAS_SEEDS, n_flips=300):
+    """POST HOC extension of the bias grid below its smallest amplitude (linear ramp, AR(1) 0.95), to show where
+    detection falls below 20 of 20. Same generator, seeds and flips as tv.run_bias_grid."""
+    lines = ["Bias grid extension (POST HOC, descriptive): linear ramp, phi 0.95, amplitudes below the grid's 0.5:"]
+    for onset in onsets:
+        for amp in amplitudes:
+            deps = []
+            for seed in seeds:
+                collected, triplets, _ = tv.synthetic("P", seed, onset=onset, amplitude=amp, phi=0.95)
+                res = tv.analyse(collected, triplets["cluster"].to_numpy(), tv.SYN_SIGNALS, n_flips=n_flips,
+                                 n_boot=0, seed=seed)
+                deps.append(res[("main", "case")]["departure"][0][0])
+            d = np.array(deps, dtype=float)
+            bias = d - onset
+            found = np.isfinite(d)
+            txt = (f"bias median {np.nanmedian(bias):+.0f} ms ({np.nanmin(bias):+.0f} to {np.nanmax(bias):+.0f})"
+                   if found.any() else "no run detected")
+            lines.append(f"  onset {onset:.0f} ms amplitude {amp:.1f}: detected {int(found.sum())}/{len(d)}; {txt}; "
+                         f"more than 10 ms early {int((bias > 2 * tv.STEP_MS).sum())}")
+            print(lines[-1], flush=True)
+    return lines
+
+
 def one_signal(collected, cluster, transform):
     """Main-family map for one derived signal: transform(case, control) -> 1-D arrays per triplet."""
     rows = []
@@ -298,10 +321,109 @@ def main():
         notify.send(f"Twin divergence, post hoc ({i // 3400 + 1})\n\n" + out[i:i + 3400])
 
 
+def spearman_interval(x, y, n_boot=N_BOOT, seed=42):
+    """(rho, 2.5%, 97.5%, n) of the rank correlation of paired cluster values, resampling clusters."""
+    from scipy.stats import spearmanr
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    ok = np.isfinite(x) & np.isfinite(y)
+    x, y = x[ok], y[ok]
+    if len(x) < tv.MIN_CLUSTERS:
+        return np.nan, np.nan, np.nan, len(x)
+    rho = float(spearmanr(x, y)[0])
+    rng = np.random.default_rng(seed)
+    draws = [spearmanr(x[i], y[i])[0] for i in (rng.integers(0, len(x), len(x)) for _ in range(n_boot))]
+    lo, hi = np.nanpercentile(draws, [2.5, 97.5])
+    return rho, float(lo), float(hi), len(x)
+
+
+def case_skew(res, i):
+    """Skewness of signal i's CASE cluster values over the main leads, standardised per lead as for the placebo."""
+    return tv.placebo_skew({("main", "placebo"): res[("main", "case")]}, i)
+
+
+QUANTILES = (10, 25, 50, 75, 90)
+
+
+def beam_checks():
+    """POST HOC, second set (after the outside review of the first post-hoc output; labelled, changes no class):
+    (a) across clusters at 160 ms, the rank correlation of the plasma-current tracking-error difference (L - K1) with
+    the beam-power and the solenoid-current differences at the same lead, and with the whole-time beam difference;
+    (b) the plasma-current effect at 160 ms outside the beam-matched set (the complement); (c) quantiles of the
+    beam-power cluster differences per lead, case and placebo, and the share of clusters above the detectable size;
+    (d) skewness of the case cluster values per signal beside the placebo's (the label uses the placebo only)."""
+    from scripts import saddle_correction as sc, twin_balance as tb, twin_matching as tm, twin_robustness as tr, v3_runs
+    from src import extras
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    names = list(td.SIGNALS)
+    i_ip, i_ref, i_nbi, i_sol = (names.index(n) for n in ("ip_abs", "ref", "pnbi", "sol"))
+    collected, kept, _, t_loss = tv.mast_inputs()
+    cluster = tv.clusters(kept)
+    windows, _ = sc.load_tables()
+    members = set(kept["shot_id"]) | set(kept["k1"]) | set(kept["k2"])
+    windows = windows[windows["shot_id"].isin(members)]
+    load = lambda shot: extras.load_extras(int(shot), allow_download=False)  # noqa: E731
+    res = tv.analyse(collected, cluster, len(names), n_boot=0)
+    crit = res[("main", "case")]["crit"]
+    k160 = tv.MAIN_LEADS.index(160)
+    dc = res[("main", "case")]["dc"]
+    track = dc[i_ip, k160] - dc[i_ref, k160]  # cluster means are linear, so this is the tracking-error difference
+    lines = ["Twin divergence, POST HOC 2 (after the outside review of the first post-hoc output; changes no class; "
+             "exploratory).", "", "(a) Rank correlation across clusters at 160 ms (case L - K1; cluster bootstrap):"]
+    whole = pd.DataFrame(tb.beam_rows(kept, windows[["shot_id", "t_end", "pnbi_mean"]], t_loss, cluster=cluster))
+    whole = whole[whole["arm"] == "case L-K1"]
+    beam_whole = (whole["ma"] - whole["mb"]).groupby(whole["cluster"]).mean().reindex(range(dc.shape[-1]))
+    for label, other in (("beam-power difference at 160 ms", dc[i_nbi, k160]),
+                         ("solenoid-current difference at 160 ms", dc[i_sol, k160]),
+                         ("beam-power difference over the whole common time", beam_whole.to_numpy())):
+        rho, lo, hi, n = spearman_interval(track, other)
+        lines.append(f"  tracking error vs {label}: rho {rho:+.3f} ({lo:+.3f} to {hi:+.3f}); {n:,} clusters")
+    rho, lo, hi, n = spearman_interval(dc[i_nbi, k160], dc[i_sol, k160])
+    lines.append(f"  beam power vs solenoid current at 160 ms: rho {rho:+.3f} ({lo:+.3f} to {hi:+.3f}); {n:,} clusters")
+    by_nbi = td.by_shot(windows[["shot_id", "t_end", "pnbi_mean"]], signals=["pnbi"])
+    nbi = [tm.ref_mismatch(by_nbi, row, float(t_loss[row.shot_id]), v3_runs.flat_top_start(load(row.shot_id)))
+           for row, *_ in collected]
+    ib = tr.beam_matched(nbi)
+    rest = np.setdiff1d(np.arange(len(collected)), ib)
+    lines += ["", "(b) Plasma current at 160 ms by beam stratum (case L - K1):"]
+    for label, idx in (("beam-matched", ib), ("outside the beam-matched set", rest)):
+        sub = [collected[j] for j in idx]
+        v = tv.cluster_values(tv.cells(sub, tv.MAIN_LEADS, len(names))[0][i_ip:i_ip + 1, k160:k160 + 1],
+                              tv.clusters(kept.iloc[idx]))[0, 0]
+        lines.append(effect_line(f"{label} ({len(idx):,} triplets)", v, " A"))
+    lines += ["", "(c) Beam-power cluster differences (W): quantiles " + "/".join(f"{q}%" for q in QUANTILES)
+              + "; share of clusters above the 50% detectable size (placebo scale) at that lead:"]
+    size = detectable(res[("main", "placebo")]["dc"], crit)
+    for h in SHOW_LEADS:
+        k = tv.MAIN_LEADS.index(h)
+        for arm in ("case", "placebo"):
+            x = res[("main", arm)]["dc"][i_nbi, k]
+            x = x[np.isfinite(x)]
+            q = np.percentile(x, QUANTILES) if len(x) else [np.nan] * 5
+            share = float((x > size[i_nbi, k]).mean()) if len(x) else np.nan
+            lines.append(f"  {h:>3} ms {arm:<8} " + " / ".join(f"{v:+.3g}" for v in q)
+                         + f"; above {size[i_nbi, k]:.3g}: {share:.1%} ({len(x):,} clusters)")
+    lines += ["", "(d) Skewness of the cluster values over the main leads (the low-power label uses the placebo):"]
+    for i, name in enumerate(names):
+        lines.append(f"  {name:<9} placebo {tv.placebo_skew(res, i):+.2f}; case {case_skew(res, i):+.2f}")
+    out = "\n".join(lines)
+    with open(os.path.join(folder, "posthoc2.txt"), "w") as f:
+        f.write(out + "\n")
+    print(out)
+    for i in range(0, len(out), 3400):
+        notify.send(f"Twin divergence, post hoc 2 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--synthetic", action="store_true")
-    if ap.parse_args().synthetic:
+    ap.add_argument("--bias-low", action="store_true")
+    ap.add_argument("--beam-checks", action="store_true")
+    args = ap.parse_args()
+    if args.synthetic:
         print("\n".join(synthetic_check()))
+    elif args.bias_low:
+        bias_low()
+    elif args.beam_checks:
+        beam_checks()
     else:
         main()
