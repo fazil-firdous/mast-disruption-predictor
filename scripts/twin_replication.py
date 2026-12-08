@@ -62,6 +62,77 @@ def at_lead(lead_ms, h):
     return hit[-1] if len(hit) else None
 
 
+def union_find(triplets, pairs):
+    """find(shot) -> root shot of its connected component over the union of the map's triplets and the pairs."""
+    parent = {}
+
+    def find(a):
+        a = int(a)
+        parent.setdefault(a, a)
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    for r in triplets.itertuples():
+        for other in (r.k1, r.k2):
+            ra, rb = find(r.shot_id), find(other)
+            if ra != rb:
+                parent[ra] = rb
+    for r in pairs.itertuples():
+        ra, rb = find(r.shot_id), find(r.k1)
+        if ra != rb:
+            parent[ra] = rb
+    return find
+
+
+MIN_DRAWS_DEFINED = 0.99  # amendment 2: at most 1% of joint draws may have a zero denominator in either arm
+
+
+def joint_share_diff(rep_states, rep_comp, pl_states, pl_comp, first="L only", second="K1 only", n_boot=N_BOOT,
+                     seed=SEED):
+    """Amendment 2: joint whole-component bootstrap of (replication share - placebo share). States and component
+    labels per unit (pair or triplet). Each draw resamples the components with replacement and applies the same
+    multiplicity to both arms; eligible discordant counts are pooled per arm; a component with no eligible unit in an
+    arm adds zero there; a draw with a zero denominator in either arm is undefined.
+    Returns (observed difference, rep share, placebo share, defined draws, n undefined, contributing components
+    replication, contributing components placebo)."""
+    rep_states, pl_states = np.asarray(rep_states), np.asarray(pl_states)
+    labels, inv = np.unique(np.concatenate([np.asarray(rep_comp), np.asarray(pl_comp)]), return_inverse=True)
+    k = len(labels)
+    rc, pc = inv[:len(rep_states)], inv[len(rep_states):]
+    counts = np.zeros((4, k))
+    for row, (st, comp, name) in enumerate(((rep_states, rc, first), (rep_states, rc, second),
+                                            (pl_states, pc, first), (pl_states, pc, second))):
+        np.add.at(counts[row], comp, (st == name).astype(float))
+
+    def diff(m):
+        up_r, dn_r, up_p, dn_p = counts @ m
+        if up_r + dn_r == 0 or up_p + dn_p == 0:
+            return np.nan
+        return up_r / (up_r + dn_r) - up_p / (up_p + dn_p)
+
+    ones = np.ones(k)
+    up_r, dn_r, up_p, dn_p = counts @ ones
+    rep_share = up_r / (up_r + dn_r) if up_r + dn_r else np.nan
+    pl_share = up_p / (up_p + dn_p) if up_p + dn_p else np.nan
+    rng = np.random.default_rng(seed)
+    draws = np.array([diff(np.bincount(rng.integers(0, k, k), minlength=k).astype(float)) for _ in range(n_boot)])
+    defined = draws[np.isfinite(draws)]
+    n_rep = int(((counts[0] + counts[1]) > 0).sum())
+    n_pl = int(((counts[2] + counts[3]) > 0).sum())
+    return diff(ones), rep_share, pl_share, defined, n_boot - len(defined), n_rep, n_pl
+
+
+def h2_joint_outcome(defined, n_undefined, n_disc, n_rep, n_pl, n_boot=N_BOOT):
+    if n_disc < MIN_CLUSTERS or n_rep < MIN_CLUSTERS or n_pl < MIN_CLUSTERS:
+        return "not evaluable (fewer than 30 discordant pairs or contributing components in an arm)"
+    if len(defined) < MIN_DRAWS_DEFINED * n_boot:
+        return f"not evaluable ({n_undefined} of {n_boot} draws undefined)"
+    lo5, hi95 = np.percentile(defined, [5, 95])
+    return h2_outcome(lo5, hi95, n_disc)
+
+
 def joint_clusters(triplets, pairs):
     """Cluster index of each pair: connected components over the union of the map's triplets and the pairs."""
     parent = {}
@@ -131,7 +202,9 @@ def h1_outcome(p, lo, hi, n):
 
 
 def size_flag(lo, hi):
-    return "consistent in size" if hi >= REFERENCE else "smaller than in the main set"
+    """Amendment 2: a descriptive comparison with a fixed benchmark, not a between-sample test."""
+    return ("interval reaches the main-set benchmark" if hi >= REFERENCE else
+            "interval below the main-set benchmark")
 
 
 def h2_outcome(lo5, hi95, n):
@@ -175,9 +248,10 @@ def beam_state(p_l, p_k, thr=BEAM_ON_W):
     return "both on" if a and b else "both off" if not a and not b else "L only" if a else "K1 only"
 
 
-def analyse(pairs, cluster, rows, label, main_placebo):
-    """rows: per pair dict with ip, te, beam (L, K1) at LEAD and ip at the descriptive leads. main_placebo: (share,
-    bootstrap draws) of the main set's placebo, later kept shot has the beam, at LEAD and 0.1 MW."""
+def analyse(pairs, cluster, rows, label, main_placebo, find):
+    """rows: per pair dict with ip, te, beam (L, K1) at LEAD and ip at the descriptive leads. main_placebo: (states,
+    L shots) of the main set's placebo at LEAD and 0.1 MW ('L only' = the later kept shot has the beam); find: the
+    union-component function (amendment 2)."""
     lines = [f"== {label}: {len(pairs):,} pairs with a window at {LEAD} ms, {len(np.unique(cluster)):,} clusters"]
     if not len(pairs):
         return lines + ["  not evaluable (no pairs)"]
@@ -190,7 +264,7 @@ def analyse(pairs, cluster, rows, label, main_placebo):
     lo, hi = np.nanpercentile(draws, [2.5, 97.5])
     lines.append(f"  H1 plasma current L - K1 at {LEAD} ms: median {np.median(dc):+.0f} A ({lo:+.0f} to {hi:+.0f}); "
                  f"one-sided sign-flip p {p:.4f} (two-sided {p2:.4f}); {n:,} clusters -> {h1_outcome(p, lo, hi, n)}; "
-                 f"size: {size_flag(lo, hi)} (reference {REFERENCE:+.0f} A)")
+                 f"size: {size_flag(lo, hi)} ({REFERENCE:+.0f} A, a fixed descriptive benchmark)")
     te = cluster_means([r["te"] for r in rows], cluster)
     lines.append(f"  descriptive: tracking error at {LEAD} ms, median {np.median(te):+.0f} A; {len(te):,} clusters")
     for h in DESCRIPTIVE_LEADS:
@@ -201,17 +275,20 @@ def analyse(pairs, cluster, rows, label, main_placebo):
         st = np.array([beam_state(r["beam"][0], r["beam"][1], thr) for r in rows])
         disc = int(np.isin(st, ("L only", "K1 only")).sum())
         if thr == BEAM_ON_W:
-            sh, d_new = shares_by_cluster(st, cluster, "L only", "K1 only")
-            m_sh, d_main = main_placebo
-            diff = d_new - d_main
-            lo5, hi95 = np.nanpercentile(diff, [5, 95])
+            pl_states, pl_shots = main_placebo
+            rep_comp = [find(x) for x in pairs["shot_id"]]
+            pl_comp = [find(x) for x in pl_shots]
+            d, sh, m_sh, defined, n_undef, n_rep, n_pl = joint_share_diff(st, rep_comp, pl_states, pl_comp)
+            lo5, hi95 = np.percentile(defined, [5, 95]) if len(defined) else (np.nan, np.nan)
             from scipy.stats import binomtest
             k = int(np.sum(st == "L only"))
             bp = binomtest(k, disc, H2_NULL, alternative="greater").pvalue if disc else np.nan
             lines.append(f"  H2 beam at {LEAD} ms (0.10 MW): L has it in {k:,} of {disc:,} discordant pairs, share "
-                         f"{sh:.3f}; main placebo {m_sh:.3f}; difference {sh - m_sh:+.3f}, cluster-bootstrap 5th-95th "
-                         f"percentile {lo5:+.3f} to {hi95:+.3f} -> {h2_outcome(lo5, hi95, disc)}; exact binomial p "
-                         f"against {H2_NULL} {bp:.2g} (ignores clusters and the benchmark's error)")
+                         f"{sh:.3f}; main placebo {m_sh:.3f}; difference {d:+.3f}, joint component bootstrap 5th-95th "
+                         f"percentile {lo5:+.3f} to {hi95:+.3f} ({n_undef} undefined draws; contributing components "
+                         f"{n_rep:,} replication, {n_pl:,} placebo) -> "
+                         f"{h2_joint_outcome(defined, n_undef, disc, n_rep, n_pl)}; exact binomial p against "
+                         f"{H2_NULL} {bp:.2g} (ignores clusters and the benchmark's error)")
             counts = ", ".join(f"{x} {int(np.sum(st == x)):,}" for x in ("both on", "both off", "L only", "K1 only",
                                                                             "missing"))
             lines.append(f"    states: {counts} (missing = no beam value)")
@@ -284,11 +361,10 @@ def counts():
     notify.send(out)
 
 
-def main_placebo_share():
-    """Main set's placebo at LEAD (0.1 MW): share of beam-discordant triplets with the beam in the later kept shot,
-    with whole-cluster bootstrap draws (seed SEED + 1)."""
+def main_placebo_states():
+    """Main set's placebo at LEAD (0.1 MW): beam state per triplet ('L only' = the later kept shot K1 has the beam)
+    and the triplet's lost shot (for its union component)."""
     collected, kept, _, t_loss = tv.mast_inputs()
-    cluster = tv.clusters(kept)
     from scripts import saddle_correction as sc
     windows, _ = sc.load_tables()
     members = set(kept["k1"]) | set(kept["k2"])
@@ -310,20 +386,22 @@ def main_placebo_share():
             i = np.searchsorted(bins, b)
             return float(v[i, 0]) if i < len(bins) and bins[i] == b else np.nan
         states.append(beam_state(val(row.k1), val(row.k2)))
-    return shares_by_cluster(np.array(states), cluster, "L only", "K1 only", seed=SEED + 1)
+    return np.array(states), [int(r.shot_id) for r, *_ in collected]
 
 
 def run(rows_for, used, triplets, main_shots, main_pl, lines):
     cluster = joint_clusters(triplets, used)
+    find = union_find(triplets, used)
     lines += analyse(used, cluster, rows_for(np.arange(len(used))), "primary: all pairs (clusters over both samples)",
-                     main_pl)
+                     main_pl, find)
     alone = np.array([int(k) not in main_shots for k in used["k1"]])
     gaps = (used["shot_id"] - used["k1"]).to_numpy()
     for sel, label in ((alone, "robustness: pairs sharing no discharge with the map"),
                       (gaps <= MAX_GAP, f"robustness: L - K1 gap at most {MAX_GAP} shots")):
         idx = np.where(sel)[0]
         sub = used.iloc[idx].reset_index(drop=True)
-        lines += analyse(sub, joint_clusters(triplets, sub), rows_for(idx), label, main_pl) if len(idx) else \
+        lines += analyse(sub, joint_clusters(triplets, sub), rows_for(idx), label, main_pl,
+                         union_find(triplets, sub)) if len(idx) else \
             [f"== {label}: no pairs; not evaluable"]
 
 
@@ -343,10 +421,12 @@ def main():
         keep.append(r.Index)
     used = pairs.loc[keep].reset_index(drop=True)
     main_shots = set(triplets["shot_id"]) | set(triplets["k1"]) | set(triplets["k2"])
-    main_pl = main_placebo_share()
-    lines = ["Twin divergence, REPLICATION on the one-repeat sample (frozen plan with amendment 1; run once).", stamp,
+    main_pl = main_placebo_states()
+    lines = ["Twin divergence, REPLICATION on the one-repeat sample (frozen plan with amendments 1 and 2; run once).", stamp,
              "", f"One-repeat pairs: {len(pairs):,}; with a common window at {LEAD} ms after the flat-top start "
-             f"{len(used):,}. Main-set placebo share at {LEAD} ms: {main_pl[0]:.3f}."]
+             f"{len(used):,}. Main-set placebo states at {LEAD} ms: " + ", ".join(
+                 f"{x} {int(np.sum(main_pl[0] == x)):,}" for x in ("both on", "both off", "L only", "K1 only",
+                                                                  "missing")) + " ('L only' = later kept shot)."]
     run(lambda idx: [rows[i] for i in idx], used, triplets, main_shots, main_pl, lines)
     out = "\n".join(lines)
     folder = os.path.join(config.RESULTS_DIR, "twin_divergence")

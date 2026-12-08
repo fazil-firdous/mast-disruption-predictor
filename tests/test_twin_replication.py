@@ -31,7 +31,7 @@ def test_tests_and_outcomes():
     assert tr.flip_p(np.r_[np.linspace(1, 2, 25), -np.linspace(1, 2, 25)], n_flips=200) > 0.05
     assert tr.h1_outcome(0.01, 100, 900, 40) == "replicated"
     assert tr.h1_outcome(0.3, -500, 600, 40).startswith("not replicated")
-    assert tr.size_flag(100, 900) == "consistent in size" and tr.size_flag(100, 800).startswith("smaller")
+    assert tr.size_flag(100, 900).startswith("interval reaches") and tr.size_flag(100, 800).startswith("interval below")
     se, pw = tr.power(300)
     assert 440 < se < 460 and 0.6 < pw[923.0] < 0.7
     assert tr.h1_outcome(0.3, -500, 1500, 40) == "inconclusive"
@@ -43,3 +43,18 @@ def test_tests_and_outcomes():
                                  "L only", "K1 only", n_boot=50)
     assert np.isclose(sh, 2 / 3) and len(d) == 50
     assert tr.beam_state(2e5, 0.0) == "L only" and tr.beam_state(np.nan, 1.0) == "missing"
+
+
+def test_joint_share_diff():
+    rep = np.array(["L only", "L only", "K1 only", "both on"])
+    rep_comp = [1, 1, 2, 3]
+    pl = np.array(["L only", "K1 only", "missing"])
+    pl_comp = [1, 2, 4]
+    d, rs, ps, defined, n_undef, n_rep, n_pl = tr.joint_share_diff(rep, rep_comp, pl, pl_comp, n_boot=200)
+    assert np.isclose(rs, 2 / 3) and np.isclose(ps, 0.5) and np.isclose(d, 2 / 3 - 0.5)
+    assert n_rep == 2 and n_pl == 2 and len(defined) + n_undef == 200
+    # component 1 alone carries rep 2/2 and placebo 1/1: draws of only component 1 give 0 difference
+    assert np.all(np.abs(defined) <= 1)
+    assert tr.h2_joint_outcome(defined, n_undef, 3, 2, 2).startswith("not evaluable")
+    find = tr.union_find(pd.DataFrame({"shot_id": [10], "k1": [9], "k2": [8]}), pd.DataFrame({"shot_id": [20], "k1": [8]}))
+    assert find(20) == find(10) and find(9) == find(8)
