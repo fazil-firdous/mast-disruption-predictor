@@ -1369,21 +1369,24 @@ def kelly_beam_levels(leads=(10, 50, 100, 160, 200, 300), beam_leads=(10, 100, 1
         notify.send(f"Twin divergence, post hoc 10 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
 
 
-def draw_shift(rows, path):
-    """rows: {lead: [(q, case, placebo, difference, lo, hi)]} -> small multiples of the shift function (kA)."""
+def draw_shift(rows, path, common=False):
+    """rows: {lead: [(q, case, placebo, difference, lo, hi)]} -> small multiples of the shift function (kA); the 5th
+    and 95th percentiles are drawn lightly. common=True puts every panel on one y-axis."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     leads = sorted(rows)
-    fig, axes = plt.subplots(1, len(leads), figsize=(2.3 * len(leads), 2.8))
+    fig, axes = plt.subplots(1, len(leads), figsize=(2.3 * len(leads), 2.8), sharey=common)
     axes = np.atleast_1d(axes)
     for ax, h in zip(axes, leads):
         r = np.array([x[:1] + x[3:] for x in rows[h]], dtype=float)
         q, d, lo, hi = r[:, 0], r[:, 1] / 1e3, r[:, 2] / 1e3, r[:, 3] / 1e3
         x = np.arange(len(q))  # quantiles evenly spaced, so labels do not collide
         ax.axhline(0, color="#888888", lw=0.8, zorder=1)
-        ax.vlines(x, lo, hi, color="#2a5d8f", lw=2, zorder=2)
-        ax.plot(x, d, "o", ms=5, color="#2a5d8f", mec="white", mew=1, zorder=3)
+        outer = np.isin(q, (5, 95))
+        for sel, colour in ((~outer, "#2a5d8f"), (outer, "#a9bfd6")):
+            ax.vlines(x[sel], lo[sel], hi[sel], color=colour, lw=2, zorder=2)
+            ax.plot(x[sel], d[sel], "o", ms=5, color=colour, mec="white", mew=1, zorder=3)
         ax.set_title(f"{h} ms before the loss", fontsize=9)
         ax.set_xticks(x)
         ax.set_xticklabels([f"{int(v)}" for v in q], fontsize=7)
@@ -1393,7 +1396,8 @@ def draw_shift(rows, path):
             ax.spines[side].set_visible(False)
     axes[0].set_ylabel("case minus placebo (kA)", fontsize=8)
     fig.suptitle("Figure S1. Shift function of the plasma-current cluster difference (L-K1 against K1-K2); "
-                 "95% paired cluster bootstrap; each panel has its own scale", fontsize=8)
+                 "pointwise 95% intervals (paired cluster bootstrap, not simultaneous); 5th and 95th percentiles light; "
+                 + ("common scale" if common else "each panel has its own scale"), fontsize=8)
     fig.tight_layout()
     for ext in ("png", "pdf"):
         fig.savefig(f"{path}.{ext}", dpi=300, bbox_inches="tight")
@@ -1416,8 +1420,10 @@ def shift_figure(leads=(10, 50, 100, 160, 200)):
         os.path.join(folder, "shift_function.csv"), index=False)
     path = os.path.join(folder, "figure_s1_shift")
     draw_shift(rows, path)
+    draw_shift(rows, path + "_common", common=True)
     print("written", path)
     notify.send_file(path + ".png", "Twin divergence, Figure S1 (shift function)")
+    notify.send_file(path + "_common.png", "Twin divergence, Figure S1 (common scale)")
 
 
 KEPT_SHARE = 0.8  # data-quality rule, fixed before use: a kept shot below 80% of its own programme at the lead is out
