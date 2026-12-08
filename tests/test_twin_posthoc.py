@@ -153,3 +153,19 @@ def test_ess_and_kept_ok():
     ip = np.array([[700.0, 500.0, np.nan], [700.0, 700.0, 700.0]])
     ref = np.array([[700.0, 700.0, 700.0], [-700.0, 700.0, np.nan]])
     assert list(tp.kept_ok(ip, ref)) == [True, False, True]
+
+
+def test_kept_low_mask():
+    from collections import namedtuple
+    Row = namedtuple("Row", "shot_id k1 k2")
+    stride = tp.td.STRIDE_S
+    bins = np.arange(0, 200)
+    good = np.column_stack([np.full(200, 700e3), np.full(200, 700e3)])
+    low = good.copy()
+    low[:, 0] = 300e3
+    by = {1: (bins, good), 2: (bins, low), 3: (bins, good)}
+    t_loss = {1: 150 * stride}
+    lead = (t_loss[1] - bins[100:150] * stride) * 1000
+    keep, role = tp.kept_low_mask([(Row(1, 2, 3), lead, None, None)], t_loss, by)
+    i10 = tp.tv.MAIN_LEADS.index(10)
+    assert not keep[i10, 0] and role[i10, 0] == "K1"

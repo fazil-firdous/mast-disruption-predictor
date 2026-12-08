@@ -2866,3 +2866,28 @@ Post hoc (labelled; changes no class). `scripts/twin_posthoc.py --tail`.
   and 184). In the largest cell (both beams on) there is no contrast and its interval excludes +867 A. Solenoid rate
   and beta_N show no within-state contrast except in the small later-off cell. Effective sample size of the post hoc
   10 reweighting 1,902 of 2,263 (largest weight 3.41).
+
+### Replication on the one-repeat sample (8 Dec; frozen plan with amendments 1-3, run once)
+Run started 14:10:19 UTC at the merged commit 8be1e37 (working tree clean). Amendment 4 (reading rules) was committed
+at 14:12:35 UTC, after the start; the time the output was written and first read is recorded in the plan's trail.
+- **H1** (all pairs: 437 pairs, 218 clusters): median L - K1 plasma current at 160 ms +1,404 A (+416 to +2,901);
+  one-sided sign-flip p 0.0365, two-sided 0.0730 -> replicated; interval reaches the +867 A benchmark.
+  Robustness (amendment 4 reading): no shared kept shot +1,015 A (-1,214 to +2,805; 130 clusters; p 0.163); gap at
+  most 6 shots +773 A (-983 to +1,841; 156 clusters; p 0.199). Both have the full sample's sign and overlapping
+  intervals: they agree, and neither is significant alone (power 39% and 44%).
+- **H2**: the lost shot had the beam in 77 of 84 discordant pairs (0.917) against the main placebo's 0.618;
+  difference +0.298, joint component bootstrap 5th-95th percentile +0.213 to +0.374 -> replicated (44 contributing
+  components). The subsets have fewer than 30 contributing components (18 and 27): not evaluable.
+- Descriptive only: tracking error at 160 ms +1,382 A; plasma current at 10, 100 and 200 ms +3,459, +1,861 and
+  +635 A.
+- Reading: in held-out lost discharges the plasma current at 160 ms was again above the kept repeat's, and the beam
+  was again far more often on in the lost discharge. The sample has no placebo, its gaps are larger, 40% of its pairs
+  reuse a kept shot of the map, and H1 does not separate the plasma-current difference from beam use; H2 was a
+  low-risk test and lends no weight to H1.
+
+### Post hoc 9 results (rerun unchanged)
+10% trimmed mean, case minus placebo: 10 ms +4,917 A (+2,278 to +7,659), 160 ms +1,574 A (+521 to +2,660), 200 ms
++919 A (-323 to +2,107); at 160 ms case +1,689 A, between its median and mean. Beam-state counts and medians barely
+change between 0.05, 0.1 and 0.2 MW. Own change from 30 to 10 ms: L -1,199 A, K1 -1,725 A, K2 -1,905 A. Comment
+flags: 84 of 3,165 lost shots carry an experiment word, none among the 20 largest clusters at 160 or 10 ms; rule not
+met, no sensitivity map.
