@@ -483,3 +483,10 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   Kelly skewness by lead and the shift function on the set of post hoc 11's data-quality rule, next to the full set;
   for the removed cells, which kept shot was low, its last window against L's loss time and its ending group; the
   plasma-current median at 160 ms by campaign, case and placebo. The map's analyses are frozen after this.
+
+- **After post hoc 12 (the map's analyses frozen)**, two items requested by the outside review of post hoc 10-12,
+  neither of which is an analysis of the map's outcomes: (1) `twin_posthoc.py --ramp-share`, descriptive of the
+  design only (no difference of any outcome computed): at 10, 100, 160 and 200 ms, the time since L's flat-top
+  start (programmed current first at 90% of its peak), the share of cells where K1 or K2 is still before its own
+  flat-top start, and the share where the programmes of L and K1 (K1 and K2) differ by more than 5% and 10% at that
+  instant; (2) the replication post hoc, recorded in docs/preregistration_one_repeat_replication.md.

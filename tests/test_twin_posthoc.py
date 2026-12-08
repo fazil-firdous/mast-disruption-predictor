@@ -169,3 +169,9 @@ def test_kept_low_mask():
     keep, role = tp.kept_low_mask([(Row(1, 2, 3), lead, None, None)], t_loss, by)
     i10 = tp.tv.MAIN_LEADS.index(10)
     assert not keep[i10, 0] and role[i10, 0] == "K1"
+
+
+def test_programme_gap():
+    from scripts.twin_posthoc import programme_gap
+    assert abs(programme_gap(593e3, -500e3) - 93 / 593) < 1e-9
+    assert np.isnan(programme_gap(np.nan, 1.0)) and np.isnan(programme_gap(0.0, 0.0))

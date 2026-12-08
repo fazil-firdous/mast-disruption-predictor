@@ -2916,3 +2916,21 @@ met, no sensitivity map.
   17 of the 18 K1 was below 80% of its programme, in 7 K2 was too, while L stayed near its programme. The largest
   values are kept repeats that had already lost current, or were on a different programme, at that time; this is
   the kept-repeat limit, and it is why the median, not the mean, is the statistic.
+
+### Post hoc 12 results (the last of the map; labelled; no class changed; the map's analyses are now frozen)
+- **Kelly on the 80%-rule set:** case +0.328 (+0.191 to +0.426) at 10 ms, +0.342 at 50 ms, +0.260 at 100 ms, +0.197
+  (+0.038 to +0.324) at 160 ms; placebo -0.017 to +0.166 throughout. Smaller than in the full set, still positive.
+- **Shift function on the 80%-rule set**, case minus placebo: at 10 ms the median +463 A (-729 to +1,863) includes
+  zero while the 75th (+3,371, +578 to +6,276) and 90th (+14,511, +5,046 to +21,402) percentiles exclude it; at 100
+  ms the 50th, 75th and 90th (and 5th) exclude zero; at 160 ms the 50th (+827, +171 to +1,453) and 75th (+2,163,
+  +905 to +3,535) exclude zero, the tails do not. Near the loss the contrast that survives the rule is an upper
+  tail; at 100-160 ms it is in the centre and upper middle.
+- **Removed cells:** at 10 ms 197 (low kept shot K2 96, K1 52, both 49); the low kept shot's last window ends a median
+  +38 ms after L's loss (quartiles +10 to +87), before it in 19%; ending groups smooth 146, flux exhausted 51. At
+  160 ms 24 (K1 16, K2 6, both 2); median -100 ms (-139 to +10), before L's loss in 71%; smooth 14, flux exhausted
+  10. At 160 ms the removed cells are mostly kept shots that had ended before L's loss (outside the risk set); at
+  10 ms mostly kept shots in their own termination at about that time.
+- **Plasma current at 160 ms by campaign**, case minus placebo median cluster difference: M5 +595 (-702 to +2,348;
+  126 clusters), M6 -697 (-1,602 to +1,055; 156), M7 +1,253 (+374 to +2,697; 243), M8 +833 (-1,024 to +2,774; 130),
+  M9 +2,420 (-610 to +5,486; 83; placebo -1,675, -3,118 to -130), unknown +1,675 (24). Only M7 excludes zero; M6 is
+  negative. Not a general property of the campaigns; descriptive.

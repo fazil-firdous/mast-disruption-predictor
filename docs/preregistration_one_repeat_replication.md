@@ -163,3 +163,11 @@ Sentences for the paper, fixed now (numbers filled in from the output):
 - Wording of the sample in the paper: 174 of the 437 pairs (40%) reuse a kept shot that is also in the map, 263
   (60%) do not; "internal replication in a held-out sample of lost discharges".
 - The script differs from the one that produced the counts (at 9210f91) only in the H1 outcome label of amendment 3.
+
+## Post hoc, after the run's output was read (labelled; changes no outcome of this plan)
+Requested by the outside review of the replication. `python scripts/twin_replication.py --posthoc` writes
+replication_posthoc.txt: (a) the main map's data-quality rule of its post hoc 11, unchanged (drop pairs whose kept
+shot ran below 80% of its own programmed current at 160 ms), with H1's statistic (median, cluster bootstrap
+interval, one- and two-sided sign-flip p) on the rest, for all pairs and the two robustness subsets; (b) the
+complement of the no-share subset (pairs whose kept shot is also in the map), with and without the rule. No outcome
+label is attached; the plan's outcomes stand as run.
