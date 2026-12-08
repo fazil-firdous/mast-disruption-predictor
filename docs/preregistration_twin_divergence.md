@@ -445,3 +445,21 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   medians were -121 A (case) and -8 A (placebo). Descriptive; no class changes.
 - **Figure S1** (`--shift-figure`): the shift function of post hoc 8 drawn at 10, 50, 100, 160 and 200 ms (quantiles
   evenly spaced; each panel has its own scale), with the values saved to shift_function.csv. Draws only.
+- **Reading rules for post hoc 10, fixed before its output was read** (after the outside review of v10; reporting
+  only). (1) The beam-standardised case-minus-placebo median at 160 ms is called "not detectable once the beam-state
+  mix is made equal" only if its 95% interval includes zero and its point estimate is under half of the plain
+  case-minus-placebo median of the same analysis; the interval's width is reported beside it. Otherwise it is
+  reported as "present after reweighting". In either case the text will not say that the beam mix accounts for the
+  difference: beam state at 160 ms may be an outcome as well as a choice. (2) The shift function at 160 ms was read
+  as not near-constant (outside review): differences from +0.6 to +4.5 kA, a factor of about seven, with two of
+  seven pointwise intervals excluding zero. The criterion, stated after the function was seen: near-constant would
+  need every pointwise interval from the 10th to the 90th percentile to exclude zero and the point differences there
+  to lie within a factor of two. The 10% trimmed mean therefore goes to the supplement, not the text.
+- **Eleventh post-hoc item, the last** (`--final-checks`, after the outside review of post hoc 7-8 and v10): a
+  data-quality sensitivity with its rule fixed before use (drop cells where K1 or K2 ran below 80% of its own
+  programmed current at the lead; the kept shots only) and a rerun of the primary map; which of L, K1 and K2 carries
+  the largest |measured - programmed| in the largest clusters; the case-placebo correlation across triplets; the
+  beam-discordant share by lead, at the first common window and by campaign; trips (beam earlier in the flat-top in
+  the shot without it); the neutron rate as a manipulation check; four beam-state tables of the plasma current, the
+  solenoid rate and beta_N; the effective sample size of post hoc 10's reweighting. After this the analyses of the
+  map are frozen; the frozen replication plan on the one-repeat sample is docs/preregistration_one_repeat_replication.md.
