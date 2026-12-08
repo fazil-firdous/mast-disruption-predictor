@@ -1793,6 +1793,67 @@ def ramp_share(leads=(10, 100, 160, 200)):
     notify.send(out[:3900])
 
 
+def addendum_12(kelly_leads=(10, 50, 100, 160, 200), drop="M7"):
+    """POST HOC 12 ADDENDUM (outside review of post hoc 12; written down before it ran; changes no class; nothing
+    further after it):
+    (a) the paired case-minus-placebo Kelly difference with its paired cluster bootstrap interval on the 80%-rule set
+        (post hoc 12 (a) gave each arm only);
+    (b) one leave-one-campaign-out line: the plasma-current case-minus-placebo median cluster difference at 160 ms
+        without M7 (the largest campaign and the only one whose interval excluded zero), the statistic of post hoc
+        12 (c), 2,000 paired cluster draws. Reading fixed before the run: if its interval includes zero it is "not
+        resolved without M7" (not "carried by M7"); otherwise "present without M7"."""
+    from scripts import saddle_correction as sc
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    names = list(td.SIGNALS)
+    i_ip = names.index("ip_abs")
+    collected, kept, campaign, t_loss = tv.mast_inputs()
+    cluster = tv.clusters(kept)
+    case, ctrl = tv.cells(collected, tv.MAIN_LEADS, len(names))
+    windows, _ = sc.load_tables()
+    members = set(kept["shot_id"]) | set(kept["k1"]) | set(kept["k2"])
+    by = td.by_shot(windows[windows["shot_id"].isin(members)][["shot_id", "t_end", "ip_abs_mean", "ref_mean"]],
+                    signals=["ip_abs", "ref"])
+    keep, _ = kept_low_mask(collected, t_loss, by)
+    m_case = tv.cluster_values(np.where(keep[None], case, np.nan), cluster)
+    m_pl = tv.cluster_values(np.where(keep[None], ctrl, np.nan), cluster)
+    lines = ["Twin divergence, POST HOC 12 ADDENDUM (the last; rule written down before the run): the Kelly difference "
+             "on the 80%-rule set, and the 160 ms contrast without M7 (A).", "",
+             "(a) Kelly skewness on the 80%-rule set, case minus placebo (paired cluster bootstrap):"]
+    for h in kelly_leads:
+        k = tv.MAIN_LEADS.index(h)
+        a, b = m_case[i_ip, k], m_pl[i_ip, k]
+        ok = np.isfinite(a) & np.isfinite(b)
+        a, b = a[ok], b[ok]
+        rng = np.random.default_rng(42)
+        dk = []
+        for _ in range(N_BOOT):
+            t = rng.integers(0, len(a), len(a))
+            dk.append(kelly(a[t]) - kelly(b[t]))
+        lo, hi = np.nanpercentile(dk, [2.5, 97.5])
+        lines.append(f"  {h:>3} ms: case {kelly(a):+.3f}, placebo {kelly(b):+.3f}, difference {kelly(a) - kelly(b):+.3f} "
+                     f"({lo:+.3f} to {hi:+.3f}); {len(a):,} clusters with both arms")
+    full_case, full_pl = tv.cluster_values(case, cluster), tv.cluster_values(ctrl, cluster)
+    k160 = tv.MAIN_LEADS.index(160)
+    cl_campaign = {}
+    for j, (row, *_) in enumerate(collected):
+        cl_campaign.setdefault(cluster[j], campaign.get(int(row.shot_id), "Unknown"))
+    camp = np.array([cl_campaign.get(c, "Unknown") for c in range(full_case.shape[-1])])
+    lines += ["", "(b) Plasma current at 160 ms, case minus placebo median cluster difference:"]
+    for label, sel in (("all campaigns", np.ones(len(camp), dtype=bool)), (f"without {drop}", camp != drop)):
+        a, b = full_case[i_ip, k160, sel], full_pl[i_ip, k160, sel]
+        n = int((np.isfinite(a) & np.isfinite(b)).sum())
+        _, x, y, d, lo, hi = shift_function(a, b, qs=(50,))[0]
+        reading = "" if label == "all campaigns" else (
+            " -> not resolved without " + drop if lo <= 0 <= hi else " -> present without " + drop)
+        lines.append(f"  {label}: case {x:+.0f}, placebo {y:+.0f}; difference {d:+.0f} ({lo:+.0f} to {hi:+.0f}); "
+                     f"{n:,} clusters{reading}")
+    out = "\n".join(lines)
+    with open(os.path.join(folder, "posthoc12_addendum.txt"), "w") as f:
+        f.write(out + "\n")
+    print(out)
+    notify.send(out[:3900])
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--synthetic", action="store_true")
@@ -1810,6 +1871,7 @@ if __name__ == "__main__":
     ap.add_argument("--final-checks", action="store_true")
     ap.add_argument("--last-diagnostics", action="store_true")
     ap.add_argument("--ramp-share", action="store_true")
+    ap.add_argument("--addendum-12", action="store_true")
     args = ap.parse_args()
     if args.synthetic:
         print("\n".join(synthetic_check()))
@@ -1839,6 +1901,8 @@ if __name__ == "__main__":
         final_checks()
     elif args.ramp_share:
         ramp_share()
+    elif args.addendum_12:
+        addendum_12()
     elif args.last_diagnostics:
         last_diagnostics()
     else:
