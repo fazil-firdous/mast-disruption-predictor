@@ -100,5 +100,28 @@ Sentences for the paper, fixed now (numbers filled in from the output):
   case-minus-placebo median (+867 A), and the one-sided test did not reject zero (p); the main-set difference did not
   replicate at its size."
 - H2: "Among held-out pairs with exactly one beam on at 160 ms, the lost discharge had the beam in K of D (share S);
-  the difference from the main-set placebo share was Y (90% interval): [replicated / contradicted / inconclusive].
+  the difference from the main-set placebo share was Y (90% interval, joint bootstrap): [replicated / contradicted /
+  inconclusive].
   This test was expected to pass and says nothing about H1."
+
+## Amendment 2 (8 Dec 2026, after a further outside review; before the run and before any difference of the sample was computed)
+- **H2 joint bootstrap.** Amendment 1's independent bootstrap of the two shares omits their covariance: some kept
+  shots are in both arms, a shot's beam state can differ between the two analysis windows, discordance decides which
+  units enter each denominator, and a component can hold several units, so the sign and size of the covariance are
+  not known. The test is now: resample the connected components of the union of the replication pairs and the
+  map's triplets with replacement (one seed, 42; 2,000 draws), with the same component multiplicities for both arms.
+  In each draw, pool the eligible discordant counts separately within the replication arm and the placebo arm
+  (a component with no eligible unit in an arm adds zero to that arm), compute each share, and subtract the placebo
+  share from the replication share. The decision rule is unchanged: replicated if the 5th percentile of the
+  difference is above zero, contradicted if the 95th is below zero, inconclusive otherwise. The observed shares are
+  unchanged; only the uncertainty changes.
+- **Zero denominators and evaluability.** A draw with a zero denominator in either arm is undefined and left out; if
+  more than 1% of the draws (20 of 2,000) are undefined, H2 is not evaluable. H2 is evaluable only with at least 30
+  discordant replication pairs and at least 30 distinct components contributing a discordant unit in each arm.
+- **H1 size flag.** +867 A is a fixed descriptive benchmark, not a between-sample comparison. The flag reads
+  "interval reaches the main-set benchmark" or "interval below the main-set benchmark"; the paper will not present it
+  as a test of a smaller effect. "Not replicated" keeps its definition (p >= 0.05 and the interval's upper end below
+  the benchmark), described as a classification against a benchmark.
+- Unchanged: H1's test against zero, the full sample primary, the no-share and gap subsets as robustness only (each
+  with its own union components and the full map), the counts step before the run, and the reporting rules. The
+  counts output is added to this file and committed before the run.
