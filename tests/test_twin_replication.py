@@ -30,7 +30,7 @@ def test_tests_and_outcomes():
     assert tr.flip_p(np.linspace(1.0, 2.0, 50), n_flips=200) < 0.05
     assert tr.flip_p(np.r_[np.linspace(1, 2, 25), -np.linspace(1, 2, 25)], n_flips=200) > 0.05
     assert tr.h1_outcome(0.01, 100, 900, 40) == "replicated"
-    assert tr.h1_outcome(0.3, -500, 600, 40).startswith("not replicated")
+    assert tr.h1_outcome(0.3, -500, 600, 40).startswith("smaller than the main-set benchmark")
     assert tr.size_flag(100, 900).startswith("interval reaches") and tr.size_flag(100, 800).startswith("interval below")
     se, pw = tr.power(300)
     assert 440 < se < 460 and 0.6 < pw[923.0] < 0.7
