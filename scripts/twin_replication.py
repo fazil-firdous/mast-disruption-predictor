@@ -10,6 +10,7 @@ Run once; every outcome is reported.
 
     python scripts/twin_replication.py --counts   # amendment 1: counts and power only, before the run
     python scripts/twin_replication.py            # the run: writes RESULTS_DIR/twin_divergence/replication.txt
+    python scripts/twin_replication.py --posthoc  # POST HOC, after the run was read: replication_posthoc.txt
 """
 import os
 import sys
@@ -405,7 +406,52 @@ def run(rows_for, used, triplets, main_shots, main_pl, lines):
             [f"== {label}: no pairs; not evaluable"]
 
 
-def main():
+KEPT_SHARE = 0.8  # post hoc: the main map's data-quality rule of post hoc 11, unchanged
+
+
+def kept_low(ip_k1, ref_k1, share=KEPT_SHARE):
+    """True where the kept shot's measured current is below share x |programme| (unknown values keep the pair)."""
+    ip_k1, ref_k1 = np.asarray(ip_k1, dtype=float), np.abs(np.asarray(ref_k1, dtype=float))
+    return np.isfinite(ip_k1) & np.isfinite(ref_k1) & (ref_k1 > 0) & (ip_k1 < share * ref_k1)
+
+
+def h1_lines(rows, cluster, label):
+    """H1's statistic on a subset, for the post hoc report only (no outcome label is attached)."""
+    if not len(rows):
+        return [f"  {label}: no pairs"]
+    dc = cluster_means([r["ip"] for r in rows], cluster)
+    n = len(dc)
+    draws = boot(lambda i: np.median(dc[i]), n)
+    lo, hi = np.nanpercentile(draws, [2.5, 97.5])
+    return [f"  {label}: {len(rows):,} pairs, {n:,} clusters; median L - K1 at {LEAD} ms {np.median(dc):+.0f} A "
+            f"({lo:+.0f} to {hi:+.0f}); one-sided sign-flip p {flip_p(dc):.4f} (two-sided {flip_p_two_sided(dc):.4f})"]
+
+
+def posthoc(rows, used, triplets, main_shots):
+    """POST HOC, after the replication's output was read (outside review); changes no outcome of the plan:
+    (a) the main map's data-quality rule of post hoc 11, unchanged: drop pairs whose kept shot ran below 80% of its own
+        programmed current at 160 ms; H1's statistic on the rest, all pairs and the two robustness subsets;
+    (b) the complement of the no-share subset: the pairs whose kept shot is also in the map, with and without the rule.
+    """
+    low = kept_low([r["k1_ip"] for r in rows], [r["k1_ref"] for r in rows])
+    alone = np.array([int(k) not in main_shots for k in used["k1"]])
+    gaps = (used["shot_id"] - used["k1"]).to_numpy()
+    lines = ["Twin divergence, REPLICATION POST HOC (after the run's output was read; labelled; changes no outcome of "
+             "the frozen plan).", "",
+             f"(a) Main map's data-quality rule (post hoc 11, unchanged): kept shot below {KEPT_SHARE:.0%} of its "
+             f"programme at {LEAD} ms in {int(low.sum()):,} of {len(rows):,} pairs (shared kept shot "
+             f"{int((low & ~alone).sum()):,}, not shared {int((low & alone).sum()):,})."]
+    for sel, label in ((np.ones(len(rows), dtype=bool), "all pairs"), (alone, "no shared kept shot"),
+                       (gaps <= MAX_GAP, f"gap at most {MAX_GAP}"), (~alone, "shared kept shot (complement)")):
+        for rule, tag in ((np.ones(len(rows), dtype=bool), "full"), (~low, "80% rule")):
+            idx = np.where(sel & rule)[0]
+            sub = used.iloc[idx].reset_index(drop=True)
+            lines += h1_lines([rows[i] for i in idx], joint_clusters(triplets, sub) if len(idx) else [],
+                              f"{label}, {tag}")
+    return lines
+
+
+def main(post=False):
     stamp = tv.run_stamp()
     triplets, pairs, by, t_loss, start = load_pairs()
     rows, keep = [], []
@@ -417,10 +463,19 @@ def main():
         j = at_lead(lead, LEAD)
         lead_ip = {h: diff[jj, 0] for h in DESCRIPTIVE_LEADS if (jj := at_lead(lead, h)) is not None}
         te = (vl[j, 0] - abs(vl[j, 1])) - (v1[j, 0] - abs(v1[j, 1]))
-        rows.append({"ip": diff[j, 0], "te": te, "beam": (vl[j, 2], v1[j, 2]), "lead_ip": lead_ip})
+        rows.append({"ip": diff[j, 0], "te": te, "beam": (vl[j, 2], v1[j, 2]), "lead_ip": lead_ip,
+                     "k1_ip": v1[j, 0], "k1_ref": v1[j, 1]})
         keep.append(r.Index)
     used = pairs.loc[keep].reset_index(drop=True)
     main_shots = set(triplets["shot_id"]) | set(triplets["k1"]) | set(triplets["k2"])
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    if post:
+        out = "\n".join([stamp] + posthoc(rows, used, triplets, main_shots))
+        with open(os.path.join(folder, "replication_posthoc.txt"), "w") as f:
+            f.write(out + "\n")
+        print(out)
+        notify.send(out[:3900])
+        return
     main_pl = main_placebo_states()
     lines = ["Twin divergence, REPLICATION on the one-repeat sample (frozen plan with amendments 1 and 2; run once).", stamp,
              "", f"One-repeat pairs: {len(pairs):,}; with a common window at {LEAD} ms after the flat-top start "
@@ -429,7 +484,6 @@ def main():
                                                                   "missing")) + " ('L only' = later kept shot)."]
     run(lambda idx: [rows[i] for i in idx], used, triplets, main_shots, main_pl, lines)
     out = "\n".join(lines)
-    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
     with open(os.path.join(folder, "replication.txt"), "w") as f:
         f.write(out + "\n")
     print(out)
@@ -441,4 +495,4 @@ if __name__ == "__main__":
     if "--counts" in sys.argv:
         counts()
     else:
-        main()
+        main(post="--posthoc" in sys.argv)

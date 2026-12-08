@@ -58,3 +58,17 @@ def test_joint_share_diff():
     assert tr.h2_joint_outcome(defined, n_undef, 3, 2, 2).startswith("not evaluable")
     find = tr.union_find(pd.DataFrame({"shot_id": [10], "k1": [9], "k2": [8]}), pd.DataFrame({"shot_id": [20], "k1": [8]}))
     assert find(20) == find(10) and find(9) == find(8)
+
+
+def test_kept_low_rule():
+    from scripts.twin_replication import kept_low
+    out = kept_low([700, 500, np.nan, 100], [-800, 800, 800, 0])
+    assert out.tolist() == [False, True, False, False]
+
+
+def test_h1_lines_empty_and_values():
+    from scripts.twin_replication import h1_lines
+    assert "no pairs" in h1_lines([], [], "x")[0]
+    rows = [{"ip": v} for v in np.linspace(100, 1000, 40)]
+    line = h1_lines(rows, np.arange(40), "all")[0]
+    assert "40 pairs, 40 clusters" in line and "+550 A" in line

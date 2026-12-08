@@ -1735,6 +1735,64 @@ def last_diagnostics(kelly_leads=(10, 50, 100, 160, 200), shift_leads=(10, 100, 
         notify.send(f"Twin divergence, post hoc 12 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
 
 
+PROG_GAP = (0.05, 0.10)  # descriptive thresholds for the programme difference at the lead
+
+
+def programme_gap(ref_a, ref_b):
+    """|ref_a - ref_b| / max(|ref_a|, |ref_b|), NaN if either is unknown or both are zero."""
+    a, b = abs(float(ref_a)), abs(float(ref_b))
+    if not (np.isfinite(a) and np.isfinite(b)) or max(a, b) <= 0:
+        return np.nan
+    return abs(a - b) / max(a, b)
+
+
+def ramp_share(leads=(10, 100, 160, 200)):
+    """DESCRIPTIVE OF THE DESIGN (outside review of post hoc 10; no difference of any outcome is computed; changes
+    nothing): where the cells at each lead fall. The flat-top start is the first time the programmed current reaches
+    90% of its peak (v3_runs.FLAT_TOP_SHARE); cells are at or after L's. For each lead: time since L's flat-top start;
+    share of cells where K1 (and K2) is still before its own flat-top start; share where the programmes of L and K1
+    (and K1 and K2) differ by more than 5% and 10% at that instant."""
+    from scripts import saddle_correction as sc, v3_runs
+    from src import extras
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    collected, kept, _, t_loss = tv.mast_inputs()
+    windows, _ = sc.load_tables()
+    members = set(kept["shot_id"]) | set(kept["k1"]) | set(kept["k2"])
+    by = td.by_shot(windows[windows["shot_id"].isin(members)][["shot_id", "t_end", "ref_mean"]], signals=["ref"])
+    start = {}
+    for shot in members:
+        start[int(shot)] = v3_runs.flat_top_start(extras.load_extras(int(shot), allow_download=False))
+    lines = ["Twin divergence, RAMP SHARE (descriptive of the design; no outcome computed): where the cells fall. "
+             "Flat-top start = programmed current first at 90% of its peak; cells are at or after L's.", ""]
+    for h in leads:
+        since, k_pre, k2_pre, g1, g2 = [], [], [], [], []
+        for row, lead, *_ in collected:
+            lead = np.asarray(lead, dtype=float)
+            hit = np.where((lead >= h - 1e-6) & (lead < h + tv.STEP_MS - 1e-6))[0]
+            if not len(hit):
+                continue
+            t = float(t_loss[row.shot_id]) - lead[hit[-1]] / 1000
+            sl, s1, s2 = (start.get(int(x)) for x in (row.shot_id, row.k1, row.k2))
+            since.append((t - sl) * 1000 if sl is not None else np.nan)
+            k_pre.append(np.nan if s1 is None else float(t < s1))
+            k2_pre.append(np.nan if s2 is None else float(t < s2))
+            rl, r1, r2 = (value_at(by, x, t, 0) for x in (row.shot_id, row.k1, row.k2))
+            g1.append(programme_gap(rl, r1))
+            g2.append(programme_gap(r1, r2))
+        since, k_pre, k2_pre, g1, g2 = (np.asarray(x, dtype=float) for x in (since, k_pre, k2_pre, g1, g2))
+        q = np.nanpercentile(since, [25, 50, 75]) if np.isfinite(since).any() else [np.nan] * 3
+        gaps = "; ".join(f"programmes differ by more than {g:.0%}: L-K1 {np.nanmean(g1 > g):.1%}, K1-K2 "
+                         f"{np.nanmean(g2 > g):.1%}" for g in PROG_GAP)
+        lines.append(f"  {h:>3} ms: {len(since):,} triplets; time since L's flat-top start median {q[1]:.0f} ms "
+                     f"(quartiles {q[0]:.0f}-{q[2]:.0f}); within 50 ms of it {np.nanmean(since < 50):.1%}; K1 before "
+                     f"its own flat-top start {np.nanmean(k_pre):.1%}, K2 {np.nanmean(k2_pre):.1%}; {gaps}")
+    out = "\n".join(lines)
+    with open(os.path.join(folder, "ramp_share.txt"), "w") as f:
+        f.write(out + "\n")
+    print(out)
+    notify.send(out[:3900])
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--synthetic", action="store_true")
@@ -1751,6 +1809,7 @@ if __name__ == "__main__":
     ap.add_argument("--shift-figure", action="store_true")
     ap.add_argument("--final-checks", action="store_true")
     ap.add_argument("--last-diagnostics", action="store_true")
+    ap.add_argument("--ramp-share", action="store_true")
     args = ap.parse_args()
     if args.synthetic:
         print("\n".join(synthetic_check()))
@@ -1778,6 +1837,8 @@ if __name__ == "__main__":
         shift_figure()
     elif args.final_checks:
         final_checks()
+    elif args.ramp_share:
+        ramp_share()
     elif args.last_diagnostics:
         last_diagnostics()
     else:
