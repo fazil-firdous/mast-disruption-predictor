@@ -2770,3 +2770,7 @@ Post hoc (after the map and the outside review); changes no class. `scripts/twin
   difference is exactly zero at the lead, against the rest, case and placebo. The programme is set before the shot, so
   the split does not condition on the outcome. If the case difference stays in the exactly matched clusters, no
   programme residual can carry it.
+- **Correction to the 2026-12-07 entry.** "Amendments 1-11, frozen before the run" is not exact: the map run started
+  at 13:42 UTC at 76377fc (code for amendments 1-9); amendments 10 and 11 were committed during the run, before its
+  first map output was read (14:46 UTC), and act on the secondaries and reporting computed afterwards. The
+  reproduction check at the later commit reproduced every categorical decision. Recorded in the protocol's deviations.

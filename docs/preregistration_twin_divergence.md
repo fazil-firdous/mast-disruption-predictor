@@ -387,4 +387,10 @@ at commit 76377fc (amendment 9 code), so the check is informative.
 - **Matching check not evaluable.** The programmed current, mapped as the matching check, has zero scale at every cell
   (most matched pairs have identical programmes), so the check could not run, like the far-lead check. The matching
   evidence on MAST is the per-cell mismatch table and the third and fifth post-hoc items.
+- **Order of the map run and amendments 10-11 (recorded exactly).** The map run started at 13:42 UTC at commit
+  76377fc, whose code holds amendments 1-9. Amendment 10 (c8e3fd0, code 7a2e034) and amendment 11 (ddfc718, code
+  5b24ab9, bug fix eddc6f9) were committed while it ran, before its first map output was read at 14:46 UTC. They act
+  on the secondary maps, the labels and the reporting, which were computed afterwards from the saved map; the
+  reproduction check reran the map at the later commit and reproduced every categorical decision. The 2026-12-07
+  NOTES entry's "amendments 1-11, frozen before the run" should read "frozen before any map output was read".
 - **Figure 1** (`scripts/twin_figure.py`) draws the saved tables only; it computes no statistic.

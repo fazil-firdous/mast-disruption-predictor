@@ -78,6 +78,12 @@ def match(token, sources, unit=""):
     for sv, sd, spct, stok, f, i in sources:
         if "e" in norm.lower() and sv == v:  # 1e-6 against 1e-06
             return "exact", f"{f}:{i}"
+    sig = re.match(r"-?(\d)(?:\.(\d+))?e", norm, re.IGNORECASE)
+    if sig and v != 0:  # 6.46e-6 against 6.464e-06: compare at the token's significant figures
+        digits = 1 + len(sig.group(2) or "")
+        for sv, sd, spct, stok, f, i in sources:
+            if sv != 0 and float(f"{sv:.{digits - 1}e}") == v:
+                return "rounded", f"{f}:{i}"
     candidates = [(v, d)] + ([(v / 100, d + 2)] if pct else [])
     m = re.match(r"[\s\d.,+\-]*?(?:to[\s\d.,+\-]*?)?\s?([kM])[WAV]\b", unit)
     if m:
