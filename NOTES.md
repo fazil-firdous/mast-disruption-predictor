@@ -2774,3 +2774,25 @@ Post hoc (after the map and the outside review); changes no class. `scripts/twin
   at 13:42 UTC at 76377fc (code for amendments 1-9); amendments 10 and 11 were committed during the run, before its
   first map output was read (14:46 UTC), and act on the secondaries and reporting computed afterwards. The
   reproduction check at the later commit reproduced every categorical decision. Recorded in the protocol's deviations.
+
+## 2026-12-08 - Twin divergence, post hoc 4 and 5: the beam association is in kept pairs too; the plasma-current difference needs no programme residual
+
+Post hoc (labelled; changes no class). `scripts/twin_posthoc.py --beam-placebo`, `--zero-programme`.
+- **Post hoc 4.** The rank correlation of the tracking-error difference with the beam-power difference is as strong
+  in kept pairs as in case pairs: at 160 ms placebo +0.412 (+0.342 to +0.483; 695 clusters) against case +0.363
+  (+0.291 to +0.435; 706); at 100 ms +0.343 against +0.342; at 10 ms +0.215 against +0.230. With the solenoid current
+  likewise (160 ms +0.201 against +0.224). The association is a property of repeat discharges, not of the loss; it
+  does not explain the case's plasma-current difference.
+- **Post hoc 5.** In clusters whose programmed-current difference is exactly zero (cluster mean), the case
+  plasma-current difference at 160 ms is median +820 A (+465 to +1,262; 554 clusters), the placebo's -37 A (-342 to
+  +313; 576). At 100 ms +951 A (+463 to +1,397) against +117 A; at 10 ms +1,688 A (+700 to +2,618) against +222 A.
+  A programme residual is therefore not necessary for the effect in these clusters. Other programme variables (P2
+  coil, beam power, solenoid current) are not excluded, and identical reloaded schedules are a different population
+  (often adjacent shots). Post hoc 6 repeats this with a strict per-triplet definition.
+- **Correction to the 2026-12-07 entry.** The stamp of the map run holds the start time and commit only; "clean tree,
+  script hashes in mast.txt" is wrong. Tree status and hashes were added by amendment 10's code and appear in later
+  outputs. The robustness and reproduction chain ran after pulling d08306c (to be confirmed from its stamp); between
+  76377fc and d08306c the primary path changed only in labels, wording and the stamp (protocol deviations).
+- **Synthetic validation, placebo alone (post hoc, labelled):** the placebo alone flagged the drift in D 20/20, PD
+  20/20 and L 19/20, the check that operated on MAST since the far family could not run.
+

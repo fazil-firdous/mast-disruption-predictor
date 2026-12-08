@@ -67,3 +67,22 @@ def test_split_by_zero():
     ip = np.array([1.0, 2.0, 3.0, 4.0, np.nan])
     parts = tp.split_by_zero(ref, ip)
     assert list(parts["zero"]) == [1.0, 2.0] and list(parts["non-zero"]) == [3.0]
+
+
+def test_strict_zero_and_paired_diff():
+    diff = np.array([0.0, 0.0, 1.0, -1.0, 0.0, np.nan])
+    cluster = np.array([0, 0, 1, 1, 2, 3])
+    present, zero = tp.strict_zero(diff, cluster, 4)
+    assert list(present) == [True, True, True, False] and list(zero) == [True, False, True, False]
+    a, b = np.array([1.0, 2.0, 3.0, np.nan]), np.array([0.0, 1.0, 1.0, 5.0])
+    d, lo, hi = tp.paired_mean_diff(a, b, n_boot=200)
+    assert np.isclose(d, 2.0 - 1.75) and lo <= hi
+
+
+def test_sign_share_and_within_rank_corr():
+    sh, lo, hi, p, n = tp.sign_share(np.r_[np.ones(30), -np.ones(10), np.zeros(5), np.nan])
+    assert n == 40 and sh == 0.75 and lo < 0.75 < hi and p < 0.01
+    x = np.r_[np.arange(10.0), np.arange(10.0) + 100]
+    g = np.r_[np.zeros(10), np.ones(10)]
+    rho, n = tp.within_rank_corr(x, x[::-1].copy() * 0 + np.r_[np.arange(10.0), np.arange(10.0)], g)
+    assert n == 20 and np.isclose(rho, 1.0)
