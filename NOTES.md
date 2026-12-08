@@ -2718,3 +2718,32 @@ unchanged (below 0.0001).
   Near the detection limit the lateness is measured only on detected runs, where noise helped, so it is optimistic.
   Informative nulls are now five (neutrons, beam power, mirnov, mir_lf, kappa); beam power is informative for a
   shift of the median only, not for tail differences (mean +266 kW against median +7.7 kW).
+
+## 2026-12-08 - Twin divergence, second post-hoc set: the plasma-current difference goes with the beam-power difference
+
+`scripts/twin_posthoc.py --beam-checks` (after the outside review of the first post-hoc output; exploratory,
+labelled, changes no class; reported either way, as planned before it ran).
+
+- **Rank correlation across clusters at 160 ms (case L - K1; cluster bootstrap 2,000):** tracking-error difference
+  with beam-power difference at 160 ms rho +0.363 (+0.291 to +0.435; 706 clusters); with the whole-time beam
+  difference +0.324 (+0.250 to +0.396); with the solenoid-current difference +0.224 (+0.146 to +0.301; 762 clusters);
+  beam power with solenoid current +0.423 (+0.352 to +0.494). Clusters where L carried more beam power than K1 are the
+  ones where L's current ran further above K1's. An association across clusters, not a mechanism.
+- **Plasma current at 160 ms by beam stratum:** beam-matched +211 A (-586 to +831; 210 clusters); outside it +930 A
+  (+475 to +1,438; 647 clusters).
+- **Beam-power cluster differences are wide and mostly not a shift of the median.** Case quantiles 10/25/50/75/90%
+  at 160 ms: -380 / -8.1 / +6.5 / +494 / +1,470 kW; placebo -781 / -31 / +0.003 / +145 / +1,230 kW. The upper quartile
+  differs most (case about +0.5-0.65 MW against placebo +0.04-0.2 MW across leads), and 42-49% of case clusters exceed
+  the 50% detectable size against 34-38% for the placebo. A median-based test cannot see this: beam power is not an
+  informative null, only "no shift of the median".
+- **Case-side skewness** (the low-power label uses the placebo's): several signals are skewed in the case only:
+  plasma current +1.91 (placebo -0.95), solenoid current +2.39 (+0.11), neutrons +1.70 (+0.40), beam power +1.10
+  (+0.64), mir_lf +1.21 (-0.07). A case-only skew can be the effect itself in a subset of clusters; the protocol's
+  label does not use it, and no class changes. The paper reports the case skewness beside the label.
+- **Synthetic validation (amendments 1-2; before the MAST run):** every family passed. N 19/20 clean; P 19/20 clean,
+  precursor interpreted 20/20, never above onset + 10 ms, median 30 ms late (20-40); D 19/20, drift flagged 20/20;
+  PD as P and D; L 19/20, late drift flagged 19/20; S 19/20 clean (raw departures on bursty signals 1/20); SP 20/20
+  clean, precursor raw 20/20, interpreted 6/20.
+- **Figure 1 (MAST)** drawn from the saved tables: placebo panel without any significant cell; faint same-sign shading
+  in the placebo for density, Greenwald fraction, beta_N, radiated power and locked mode (K1 above K2, under half the
+  critical value), consistent with mild shot-order drift that the case shares.
