@@ -28,3 +28,10 @@ def test_match():
     src = _src("mean +2.661e+05; median +7677; bias -115")
     assert nl.match("+266", src, " kW")[0] == "rounded" and nl.match("7.7", src, " kW")[0] == "rounded"
     assert nl.match("115", src)[0] == "exact, other sign"
+
+
+def test_direction_words():
+    rows = nl.ledger("the lead was found 115 ms late, L above K1 by +923 A", _src("bias -115; +923"))
+    d = {r["number"]: r for r in rows}
+    assert d["115"]["status"] == "exact, other sign" and "late" in d["115"]["direction"]
+    assert "above" in d["+923"]["direction"]

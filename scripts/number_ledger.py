@@ -33,7 +33,7 @@ def parse(token):
 
 
 def numbers(text, skip_headings=True):
-    """[(token, line number, line, text after the token)] for each number in the text."""
+    """[(token, line number, line, text after the token, text around it)] for each number in the text."""
     out = []
     for i, line in enumerate(text.splitlines(), 1):
         s = line.strip()
@@ -41,7 +41,7 @@ def numbers(text, skip_headings=True):
             continue
         for m in NUM.finditer(line):
             if parse(m.group()) is not None:
-                out.append((m.group(), i, s, line[m.end():m.end() + 30]))
+                out.append((m.group(), i, s, line[m.end():m.end() + 30], line[max(0, m.start() - 70):m.end() + 70]))
     return out
 
 
@@ -95,11 +95,23 @@ def match(token, sources, unit=""):
     return "NO SOURCE", ""
 
 
+DIRECTION = re.compile(r"\b(above|below|higher|lower|later|earlier|late|early|larger|smaller|positive|negative|"
+                       r"increase[sd]?|decrease[sd]?|rises?|falls?)\b", re.IGNORECASE)
+
+
+def direction(around, token):
+    """Direction words near a number, for a signed number or one described as late/early (to check by hand)."""
+    signed = token[:1] in "+-\u2212"
+    words = sorted({w.lower() for w in DIRECTION.findall(around)})
+    return ", ".join(words) if (signed or words) else ""
+
+
 def ledger(draft_text, sources):
     rows = []
-    for tok, ln, line, after in numbers(draft_text):
+    for tok, ln, line, after, around in numbers(draft_text):
         status, where = match(tok, sources, after)
-        rows.append({"number": tok, "line": ln, "status": status, "source": where, "context": line[:90]})
+        rows.append({"number": tok, "line": ln, "status": status, "source": where, "direction": direction(around, tok),
+                     "context": line[:90]})
     return rows
 
 
@@ -114,14 +126,19 @@ def main():
     missing = [r for r in rows if r["status"] == "NO SOURCE"]
     lines = [f"Number ledger for {os.path.basename(args.draft)}: {len(rows)} numbers; exact "
              f"{sum(r['status'] == 'exact' for r in rows)}, rounded {sum(r['status'] == 'rounded' for r in rows)}, "
-             f"NO SOURCE {len(missing)}", "", "| line | number | status | source | context |", "|---|---|---|---|---|"]
-    lines += [f"| {r['line']} | {r['number']} | {r['status']} | {r['source']} | {r['context'].replace('|', '/')} |"
+             f"NO SOURCE {len(missing)}", "", "| line | number | status | source | direction words | context |",
+             "|---|---|---|---|---|---|"]
+    lines += [f"| {r['line']} | {r['number']} | {r['status']} | {r['source']} | {r['direction']} | "
+              f"{r['context'].replace('|', '/')} |"
               for r in rows]
     text = "\n".join(lines)
     if args.out:
         with open(args.out, "w") as f:
             f.write(text + "\n")
     print(text if not args.out else lines[0])
+    for r in rows:
+        if r["status"] == "exact, other sign":
+            print(f"  CHECK SIGN line {r['line']}: {r['number']} against {r['source']} (direction: {r['direction']})")
     for r in missing:
         print(f"  NO SOURCE line {r['line']}: {r['number']}  ({r['context']})")
     sys.exit(1 if missing else 0)
