@@ -151,3 +151,15 @@ Sentences for the paper, fixed now (numbers filled in from the output):
   is reported as "not evaluable" and the plan is not adjusted to rescue it.
 - Order: post hoc 11 of the map was started at about the same time as the counts and does not touch this sample;
   neither post hoc 10 nor 11 can change this plan.
+
+## Amendment 4 (8 Dec 2026; reading rules only, no test changed; committed after the run was started on the server but before its output was read; the times are in the trail)
+- Subsets (no shared kept shot; gap at most 6) are read against the full sample: a subset "agrees" if its point
+  estimate has the same sign as the full sample's and its interval overlaps the full sample's; it "disagrees" only if
+  the signs differ and its interval excludes the full sample's point estimate; otherwise it is "uninformative". A
+  subset that is not significant is not a failure (power 39% and 44% at +923 A). No subset upgrades the result.
+- With a standard error of about 520 A, "smaller than the main-set benchmark" can occur only when the point estimate
+  is below about -160 A: in practice it means "not positive", not "positive but smaller". The paper says so, and
+  does not read "inconclusive" as evidence against: the sample cannot tell +400 A from +867 A.
+- Wording of the sample in the paper: 174 of the 437 pairs (40%) reuse a kept shot that is also in the map, 263
+  (60%) do not; "internal replication in a held-out sample of lost discharges".
+- The script differs from the one that produced the counts (at 9210f91) only in the H1 outcome label of amendment 3.
