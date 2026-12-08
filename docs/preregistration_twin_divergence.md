@@ -393,4 +393,15 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   on the secondary maps, the labels and the reporting, which were computed afterwards from the saved map; the
   reproduction check reran the map at the later commit and reproduced every categorical decision. The 2026-12-07
   NOTES entry's "amendments 1-11, frozen before the run" should read "frozen before any map output was read".
+- **Sixth post-hoc item** (`--tail`, after the outside review of post hoc 3-5): means of the programmed residual,
+  tracking error and measured plasma current for case and placebo with the paired case-minus-placebo difference
+  (means are additive); the exact sign test on the plasma-current cells; plasma-current quantiles and the share beyond
+  +-5 kA; post hoc 5 with a strict per-triplet zero definition; the tracking-error vs beam-power correlation by
+  campaign and pooled within campaign. A tail-sensitive map is a natural follow-up and is not part of this protocol.
+- **Run stamp content.** The stamp of the map run (code at 76377fc) holds the start time and commit only. The working
+  tree status and script hashes were added to the stamp by amendment 10's code (7a2e034) and appear only in outputs
+  of later runs. The primary-path difference between 76377fc and d08306c (the checkout of the robustness and
+  reproduction chain, to be confirmed from its stamp) is in scripts/twin_divergence.py only (45 lines added, 14
+  removed): the unmatched-input label read from the balance table, the far-check wording and the fuller stamp; the
+  functions that compute cells, cluster values, T, the max-T null, the departure and its bootstrap are unchanged.
 - **Figure 1** (`scripts/twin_figure.py`) draws the saved tables only; it computes no statistic.

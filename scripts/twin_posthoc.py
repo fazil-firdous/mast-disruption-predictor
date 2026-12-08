@@ -529,6 +529,153 @@ def zero_programme(leads=(10, 50, 100, 160, 200)):
     notify.send("Twin divergence, post hoc 5\n\n" + out[:3800])
 
 
+def strict_zero(diff_row, cluster, n_clusters):
+    """Per cluster, for one cell's triplet differences: (present, all_zero). present: at least one finite triplet;
+    all_zero: present and every finite triplet difference is exactly zero."""
+    ok = np.isfinite(diff_row)
+    count = np.bincount(cluster[ok], minlength=n_clusters)
+    nonzero = np.bincount(cluster[ok & (diff_row != 0)], minlength=n_clusters)
+    present = count > 0
+    return present, present & (nonzero == 0)
+
+
+def paired_mean_diff(a, b, n_boot=N_BOOT, seed=42):
+    """(mean a - mean b, 2.5%, 97.5%) over clusters, resampling the same clusters for both (a and b are values of
+    the same clusters, NaN where absent)."""
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, len(a), (n_boot, len(a)))
+    with np.errstate(invalid="ignore"):
+        draws = np.nanmean(a[idx], axis=1) - np.nanmean(b[idx], axis=1)
+    lo, hi = np.nanpercentile(draws, [2.5, 97.5])
+    return float(np.nanmean(a) - np.nanmean(b)), float(lo), float(hi)
+
+
+def sign_share(x):
+    """(share of non-zero clusters above zero, exact 95% interval low, high, two-sided p, n non-zero)."""
+    from scipy.stats import binomtest
+    x = np.asarray(x, dtype=float)
+    x = x[np.isfinite(x) & (x != 0)]
+    if not len(x):
+        return np.nan, np.nan, np.nan, np.nan, 0
+    k = int((x > 0).sum())
+    test = binomtest(k, len(x))
+    ci = test.proportion_ci(method="exact")
+    return k / len(x), float(ci.low), float(ci.high), float(test.pvalue), len(x)
+
+
+def within_rank_corr(x, y, group):
+    """Rank correlation pooled within groups: ranks taken within each group as percentiles and centred on the
+    group's mean, then correlated (Pearson). Groups with fewer than 3 finite pairs are left out."""
+    x, y, group = np.asarray(x, dtype=float), np.asarray(y, dtype=float), np.asarray(group)
+    rx, ry = [], []
+    for g in pd.unique(group):
+        ok = (group == g) & np.isfinite(x) & np.isfinite(y)
+        if ok.sum() < 3:
+            continue
+        for v, out in ((x[ok], rx), (y[ok], ry)):
+            r = pd.Series(v).rank().to_numpy() / ok.sum()
+            out.append(r - r.mean())
+    if not rx:
+        return np.nan, 0
+    rx, ry = np.concatenate(rx), np.concatenate(ry)
+    return float(np.corrcoef(rx, ry)[0, 1]), len(rx)
+
+
+TAIL_SIZE = 5000.0  # A: stated size for the share of clusters beyond it (about 0.7% of a 700 kA peak)
+
+
+def tail_checks(leads=(10, 50, 100, 160, 200)):
+    """POST HOC 6 (after the outside review of post hoc 3-5; changes no class; exploratory):
+    (a) mean programmed-current residual, tracking error and measured plasma current, case and placebo and case minus
+        placebo (paired cluster bootstrap): means are additive, medians are not;
+    (b) exact sign test on the plasma-current cells: share of clusters with L above K1 (K1 above K2), exact interval;
+    (c) quantiles of the plasma-current cluster difference and the share of clusters beyond +-TAIL_SIZE;
+    (d) post hoc 5 with a strict definition: a cluster is programme-zero only if every triplet is exactly zero;
+    (e) the tracking-error vs beam-power rank correlation at 160 ms per campaign and pooled within campaign, case and
+        placebo, with the number of clusters that have a beam-power value."""
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    names = list(td.SIGNALS)
+    i_ip, i_ref, i_nbi = (names.index(n) for n in ("ip_abs", "ref", "pnbi"))
+    collected, kept, campaign, _ = tv.mast_inputs()
+    cluster = tv.clusters(kept)
+    n_cl = int(cluster.max()) + 1
+    case, ctrl = tv.cells(collected, tv.MAIN_LEADS, len(names))
+    arms = {"case": case, "placebo": ctrl}
+    dc = {arm: tv.cluster_values(d, cluster) for arm, d in arms.items()}
+    lines = ["Twin divergence, POST HOC 6: additive means, sign test, tail and strict programme split (A; cluster "
+             "bootstrap 2,000).", "", "(a) Means: case L-K1, placebo K1-K2, case minus placebo (paired):"]
+    for h in leads:
+        k = tv.MAIN_LEADS.index(h)
+        lines.append(f"  {h} ms:")
+        for label, f in (("programmed residual", lambda d: d[i_ref, k]),
+                         ("tracking error", lambda d: d[i_ip, k] - d[i_ref, k]),
+                         ("measured current", lambda d: d[i_ip, k])):
+            a, b = f(dc["case"]), f(dc["placebo"])
+            ma, alo, ahi, na = mean_interval(a)
+            mb, blo, bhi, _ = mean_interval(b)
+            dd, dlo, dhi = paired_mean_diff(a, b)
+            lines.append(f"    {label:<20} case {ma:+.0f} ({alo:+.0f} to {ahi:+.0f}); placebo {mb:+.0f} ({blo:+.0f} to "
+                         f"{bhi:+.0f}); difference {dd:+.0f} ({dlo:+.0f} to {dhi:+.0f}); {na:,} clusters")
+    lines += ["", "(b) Exact sign test, plasma current: share of non-zero clusters with the later shot above:"]
+    for h in SHOW_LEADS:
+        k = tv.MAIN_LEADS.index(h)
+        for arm in arms:
+            sh, lo, hi, p, n = sign_share(dc[arm][i_ip, k])
+            lines.append(f"  {h:>3} ms {arm:<8} {sh:.3f} ({lo:.3f} to {hi:.3f}); p {p:.2g}; {n:,} clusters")
+    lines += ["", "(c) Plasma-current cluster differences (A): quantiles " + "/".join(f"{q}%" for q in QUANTILES)
+              + f"; share above +{TAIL_SIZE:.0f} and below -{TAIL_SIZE:.0f}:"]
+    for h in leads:
+        k = tv.MAIN_LEADS.index(h)
+        for arm in arms:
+            x = dc[arm][i_ip, k]
+            x = x[np.isfinite(x)]
+            q = np.percentile(x, QUANTILES)
+            lines.append(f"  {h:>3} ms {arm:<8} " + " / ".join(f"{v:+.0f}" for v in q)
+                         + f"; above {(x > TAIL_SIZE).mean():.1%}, below {(x < -TAIL_SIZE).mean():.1%} "
+                         f"({len(x):,} clusters)")
+    lines += ["", "(d) Plasma current by programme split, strict (every triplet of the cluster exactly zero at the lead):"]
+    for h in leads:
+        k = tv.MAIN_LEADS.index(h)
+        lines.append(f"  {h} ms:")
+        for arm, d in arms.items():
+            present, zero = strict_zero(d[i_ref, k], cluster, n_cl)
+            loose = present & (dc[arm][i_ref, k] == 0)
+            ip = dc[arm][i_ip, k]
+            for part, sel in (("zero", zero), ("non-zero", present & ~zero)):
+                md, mlo, mhi, n = median_interval(ip[sel])
+                m, lo, hi, _ = mean_interval(ip[sel])
+                lines.append(f"    {arm:<8} {part:<8} median {md:+.0f} ({mlo:+.0f} to {mhi:+.0f}), mean {m:+.0f} "
+                             f"({lo:+.0f} to {hi:+.0f}); {n:,} clusters")
+            lines.append(f"    {arm:<8} clusters zero by the cluster mean but not strictly: {int((loose & ~zero).sum())}")
+    k = tv.MAIN_LEADS.index(160)
+    camp = pd.Series([campaign.get(int(s), "Unknown") for s in kept["shot_id"]]).groupby(cluster).agg(
+        lambda c: c.mode().iloc[0]).reindex(range(n_cl)).to_numpy()
+    lines += ["", "(e) Tracking error vs beam power at 160 ms, by campaign (rank correlation; clusters with both values):"]
+    for arm in arms:
+        track = dc[arm][i_ip, k] - dc[arm][i_ref, k]
+        beam = dc[arm][i_nbi, k]
+        has_ip, has_beam = np.isfinite(track), np.isfinite(beam)
+        lines.append(f"  {arm}: {int(has_ip.sum()):,} clusters with a plasma-current value, {int((has_ip & has_beam).sum()):,}"
+                     f" also with a beam-power value")
+        for c in sorted(pd.unique(camp[has_ip & has_beam]), key=str):
+            sel = camp == c
+            rho, lo, hi, n = spearman_interval(track[sel], beam[sel])
+            lines.append(f"    {str(c):<8} rho {rho:+.3f} ({lo:+.3f} to {hi:+.3f}); {n:,} clusters")
+        rho, n = within_rank_corr(track, beam, camp)
+        rng = np.random.default_rng(42)
+        draws = [within_rank_corr(track[i], beam[i], camp[i])[0]
+                 for i in (rng.integers(0, n_cl, n_cl) for _ in range(N_BOOT))]
+        lo, hi = np.nanpercentile(draws, [2.5, 97.5])
+        lines.append(f"    pooled within campaign: rho {rho:+.3f} ({lo:+.3f} to {hi:+.3f}); {n:,} clusters")
+    out = "\n".join(lines)
+    with open(os.path.join(folder, "posthoc6.txt"), "w") as f:
+        f.write(out + "\n")
+    print(out)
+    for i in range(0, len(out), 3400):
+        notify.send(f"Twin divergence, post hoc 6 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--synthetic", action="store_true")
@@ -537,6 +684,7 @@ if __name__ == "__main__":
     ap.add_argument("--ref-check", action="store_true")
     ap.add_argument("--beam-placebo", action="store_true")
     ap.add_argument("--zero-programme", action="store_true")
+    ap.add_argument("--tail", action="store_true")
     args = ap.parse_args()
     if args.synthetic:
         print("\n".join(synthetic_check()))
@@ -550,5 +698,7 @@ if __name__ == "__main__":
         beam_placebo()
     elif args.zero_programme:
         zero_programme()
+    elif args.tail:
+        tail_checks()
     else:
         main()
