@@ -465,3 +465,8 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   map are frozen; the frozen replication plan on the one-repeat sample is docs/preregistration_one_repeat_replication.md.
 - **Replication plan, amendment 1** (after an outside review of the frozen plan, before its run): see
   docs/preregistration_one_repeat_replication.md.
+- **Post hoc 9 and 10 did not run when first queued** (8 Dec): the server commands that queued them began with
+  `git log` in a background job, whose pager stopped the job; the stopped jobs ended when the session closed, and no
+  log or output of either exists. Their rules (post hoc 9 at 12:18 UTC, the reading rule of post hoc 10 at 13:03
+  UTC) were committed before any output of them existed. They are rerun unchanged; post hoc 11 and the replication
+  ran first.

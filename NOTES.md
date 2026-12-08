@@ -2842,3 +2842,27 @@ Post hoc (labelled; changes no class). `scripts/twin_posthoc.py --tail`.
 - **Largest clusters:** hundreds of kA at both leads; one technical word (a solenoid power-supply trip, 23011), no
   experiment word. Several comments describe the kept repeat or the setup as different ("as required", "previous
   problem"); post hoc 10 prints the levels.
+
+### Post hoc 11 results (8 Dec; the last post hoc of the map; labelled; no class changed)
+- **Data-quality sensitivity** (drop cells where K1 or K2 ran below 80% of its own programme at the lead; 197 triplets
+  at 10 ms, 24 at 160 ms, 5 at 300 ms): the plasma current has no departure (the anchored run breaks at the last
+  lead), while its median at 160 ms is unchanged, +907 A (+466 to +1,327; 752 clusters). Radiated power departs at
+  30 ms and locked mode at 10 ms; the placebo stays clean. The plasma-current departure's anchoring at 10 ms rests
+  on triplets whose kept repeat ran far below its programme near the lost shot's loss time.
+- **Outlier roles** in the largest clusters: at 160 ms the kept repeat K1 has the largest |measured - programmed| in
+  13 of 20 (L in 7); at 10 ms K1 in 15, K2 in 3, L in 2. The extremes are mostly kept repeats that did not run the
+  plasma they were matched on at that time.
+- **Arm correlation** (case vs placebo across triplets): rho -0.309 at 10 ms, -0.256 at 100 ms, -0.315 at 160 ms. A
+  bad K1 pushes the arms in opposite directions, which accounts for part of the two-tailed shape near the loss.
+- **Beam share by lead** (later shot has the beam, among discordant triplets): case 0.758 at the first common window
+  to 0.858-0.860 at 160-200 ms; placebo 0.589-0.625 throughout; difference +0.168 (+0.061 to +0.266) at the first
+  common window, so the asymmetry is present from the start of the flat-top (largely a programme choice). By
+  campaign at 160 ms it is carried by M5 (0.955 against 0.426) and M7 (0.908 against 0.568); M6 and M8 show little.
+- **Trips:** the shot without the beam at 160 ms had it earlier in 56 of 327 and 8 of 54 (case), 73 of 298 and 35
+  of 184 (placebo): most discordance is a beam never on, not a trip.
+- **Neutron check passes:** later shot alone on +3.3e13 (case) and +3.0e13 1/s (placebo); both off 0.
+- **Four beam states at 160 ms, case minus placebo median (A):** both on -113 (-789 to +515; 1,438 and 1,175
+  triplets), both off +769 (-135 to +1,596), later on +475 (-2,965 to +3,012), later off +5,351 (+1,681 to +9,409; 54
+  and 184). In the largest cell (both beams on) there is no contrast and its interval excludes +867 A. Solenoid rate
+  and beta_N show no within-state contrast except in the small later-off cell. Effective sample size of the post hoc
+  10 reweighting 1,902 of 2,263 (largest weight 3.41).
