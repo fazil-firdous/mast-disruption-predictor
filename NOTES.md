@@ -2671,8 +2671,13 @@ unchanged (below 0.0001).
   solenoid current (L above K1) at most leads from 20 to 300 ms, beta_N at leads between about 40 and 220 ms, l_i at
   one cell. The placebo panel has none. So solenoid current is not an informative null: it differs between L and K1
   across the window but not at the loss, which reads as an unmatched condition (its whole-time standardised
-  difference is only +0.033, below the label limit), not a precursor. Exact cell counts: from t_main_case.csv
-  (pending). The results text reports significant cells outside the anchored run separately from departures.
+  difference is only +0.033, below the label limit), not a precursor. Exact cells (|T| above 3.30, t_main_case.csv):
+  65 of 540 evaluable case cells, 0 placebo cells above even 3.2. In anchored runs: plasma current 10-160 ms (16), radiated
+  power 10 ms, locked mode 10 ms. Outside them: solenoid current 28 (every lead from 20 to 300 ms except 290; T 3.36
+  to 6.68, largest at 180-190 ms), beta_N 15 (40-100 and 150-220 ms; T 3.32 to 5.05; low-power label), plasma
+  current 2 (200, 210 ms), radiated power 1 (30 ms), l_i 1 (20 ms, L below K1). q95 at 10 ms (T -3.26) and plasma
+  current at 170 ms (3.21) are below the critical value. All outside cells but l_i have L above K1. The results text
+  reports these separately from departures; for beta_N the low-power label applies to the cells as well.
 - **Flow.** 3,211 triplets; 46 have no common window bins in the flat-top before the loss (none lack a loss time or
   windows). The dropped 46 are early losses (0.240 s, 0.159-0.342, against 0.332 s) and 54% M7 (33% in the map).
   The match needs 50 ms of common programmed current; the map needs shared 20 ms window bins after the flat-top
