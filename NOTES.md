@@ -2733,7 +2733,7 @@ labelled, changes no class; reported either way, as planned before it ran).
   (+475 to +1,438; 647 clusters).
 - **Beam-power cluster differences are wide and mostly not a shift of the median.** Case quantiles 10/25/50/75/90%
   at 160 ms: -380 / -8.1 / +6.5 / +494 / +1,470 kW; placebo -781 / -31 / +0.003 / +145 / +1,230 kW. The upper quartile
-  differs most (case about +0.5-0.65 MW against placebo +0.04-0.2 MW across leads), and 42-49% of case clusters exceed
+  differs most (case +0.49 to +0.65 MW against placebo +0.04 to +0.20 MW across leads), and 42-49% of case clusters exceed
   the 50% detectable size against 34-38% for the placebo. A median-based test cannot see this: beam power is not an
   informative null, only "no shift of the median".
 - **Case-side skewness** (the low-power label uses the placebo's): several signals are skewed in the case only:
@@ -2745,5 +2745,5 @@ labelled, changes no class; reported either way, as planned before it ran).
   PD as P and D; L 19/20, late drift flagged 19/20; S 19/20 clean (raw departures on bursty signals 1/20); SP 20/20
   clean, precursor raw 20/20, interpreted 6/20.
 - **Figure 1 (MAST)** drawn from the saved tables: placebo panel without any significant cell; faint same-sign shading
-  in the placebo for density, Greenwald fraction, beta_N, radiated power and locked mode (K1 above K2, under half the
-  critical value), consistent with mild shot-order drift that the case shares.
+  in the placebo for density, Greenwald fraction, beta_N, radiated power and locked mode (K1 above K2, below the
+  critical value at every lead), consistent with mild shot-order drift that the case shares.
