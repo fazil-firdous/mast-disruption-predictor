@@ -378,4 +378,7 @@ at commit 76377fc (amendment 9 code), so the check is informative.
 - **Third post-hoc item** (`--ref-check`, after the outside review of the draft): the programmed-current difference
   per lead (mean and median with intervals), to show how much of the plasma-current difference the programme can
   carry; a 1% programme tolerance (about 7 kA) cannot exclude a residual of 0.9 kA.
+- **Fourth post-hoc item** (`--beam-placebo`): the rank correlations of the second set computed for the placebo
+  K1 - K2 beside the case at 10, 50, 100, 160 and 200 ms, so that the association of the plasma-current tracking
+  error with beam power is read against kept pairs, as every other result here is.
 - **Figure 1** (`scripts/twin_figure.py`) draws the saved tables only; it computes no statistic.
