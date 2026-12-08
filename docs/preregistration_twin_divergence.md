@@ -490,3 +490,11 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   start (programmed current first at 90% of its peak), the share of cells where K1 or K2 is still before its own
   flat-top start, and the share where the programmes of L and K1 (K1 and K2) differ by more than 5% and 10% at that
   instant; (2) the replication post hoc, recorded in docs/preregistration_one_repeat_replication.md.
+- **Post hoc 12 addendum, the last item** (`--addendum-12`; requested by the outside review of post hoc 12; written
+  down here before it ran; changes no class): (a) the paired case-minus-placebo Kelly difference with its paired
+  cluster bootstrap interval on the 80%-rule set (post hoc 12 gave each arm only); (b) one leave-one-campaign-out
+  line, not five: the plasma-current case-minus-placebo median cluster difference at 160 ms without M7 (243 of 762
+  clusters; the only campaign whose interval excluded zero), the statistic of post hoc 12 (c), 2,000 paired cluster
+  draws. Reading: if its 95% interval includes zero, "not resolved without M7" (not "carried by M7"); otherwise
+  "present without M7". Nothing further is run on the map after this.
+

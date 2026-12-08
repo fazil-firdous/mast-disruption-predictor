@@ -2934,3 +2934,18 @@ met, no sensitivity map.
   126 clusters), M6 -697 (-1,602 to +1,055; 156), M7 +1,253 (+374 to +2,697; 243), M8 +833 (-1,024 to +2,774; 130),
   M9 +2,420 (-610 to +5,486; 83; placebo -1,675, -3,118 to -130), unknown +1,675 (24). Only M7 excludes zero; M6 is
   negative. Not a general property of the campaigns; descriptive.
+
+### Replication post hoc and ramp share (8 Dec, after post hoc 12; labelled)
+- **Replication, the map's 80% rule unchanged:** only 1 of 437 pairs has its kept shot below 80% of its programme at
+  160 ms. All pairs +1,388 A (+416 to +2,858; p 0.039, two-sided 0.086); no shared kept shot +996 A (-1,394 to
+  +2,774); gap at most 6 unchanged (+773 A). The complement, pairs whose kept shot is also in the map: +2,098 A (+765
+  to +4,740; 88 clusters; p 0.020, two-sided 0.041), none removed by the rule. The full sample's larger value than
+  the no-share subset comes from the shared pairs; this fits a kept shot carrying the same anomaly into both samples
+  but does not show it (the shared kept shots are not below their programme).
+- **Ramp share** (design only; flat-top start = programmed current first at 90% of its peak; cells are at or after
+  L's): at 160 ms the median cell is 68 ms after L's flat-top start (quartiles 34-117), 36.9% within 50 ms of it; K1
+  is before its own flat-top start in 1.5% (K2 1.5%); the programmes of L and K1 differ by more than 5% at that
+  instant in 8.5% (K1 and K2 8.0%), by more than 10% in 1.3% (1.1%). At 10 ms: 184 ms after (137-237), 7.4% and
+  5.9% above 5%, 0.7% and 0.5% above 10%. Pointwise programme differences are uncommon and as common in the placebo
+  as in the case; the six of the fifteen largest positive clusters at 160 ms with a programme difference above 5%
+  are extremes, not typical cells.
