@@ -470,3 +470,16 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   log or output of either exists. Their rules (post hoc 9 at 12:18 UTC, the reading rule of post hoc 10 at 13:03
   UTC) were committed before any output of them existed. They are rerun unchanged; post hoc 11 and the replication
   ran first.
+- **Timing of post hoc 9, corrected.** Post hoc 8's output reached the notification channel at about 12:15 UTC; post
+  hoc 9's rules were committed at 12:18 UTC. The rules had been drafted before that output was available to the
+  drafting, but the commit followed its arrival by three minutes, so they are labelled "drafted before, committed
+  just after post hoc 8's output arrived".
+- **Disclosures for the rerun of post hoc 9 and 10.** Post hoc 11 was read before post hoc 10 ran, and its four-cell
+  medians largely anticipate the reweighting; the committed reading rule still decides the wording, but the reading
+  is no longer independent of that information. The comment-flag rule's outcome was already visible in post hoc 8
+  (no experiment word among the largest clusters), so its rerun is a formal confirmation, not a test. Background jobs
+  on the server now start without a pager and write to a log.
+- **Twelfth post-hoc item, the last** (`--last-diagnostics`, after the outside review of post hoc 11; no new rule):
+  Kelly skewness by lead and the shift function on the set of post hoc 11's data-quality rule, next to the full set;
+  for the removed cells, which kept shot was low, its last window against L's loss time and its ending group; the
+  plasma-current median at 160 ms by campaign, case and placebo. The map's analyses are frozen after this.

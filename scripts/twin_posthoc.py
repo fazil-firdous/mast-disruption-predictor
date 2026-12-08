@@ -1632,6 +1632,109 @@ def final_checks(beam_leads=(10, 50, 100, 160, 200, 250, 300), n_top=20):
         notify.send(f"Twin divergence, post hoc 11 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
 
 
+def kept_low_mask(collected, t_loss, by, share=KEPT_SHARE):
+    """(keep (leads, triplets), low role (leads, triplets): '' / 'K1' / 'K2' / 'both') for the data-quality rule of
+    post hoc 11; by has columns ip_abs (0) and ref (1)."""
+    nl = len(tv.MAIN_LEADS)
+    keep = np.ones((nl, len(collected)), dtype=bool)
+    role = np.full((nl, len(collected)), "", dtype=object)
+    for j, (row, lead, *_) in enumerate(collected):
+        lead = np.asarray(lead, dtype=float)
+        tq = float(t_loss[row.shot_id])
+        for i, h in enumerate(tv.MAIN_LEADS):
+            hit = np.where((lead >= h - 1e-6) & (lead < h + tv.STEP_MS - 1e-6))[0]
+            if not len(hit):
+                continue
+            t = tq - lead[hit[-1]] / 1000
+            low = [not bool(kept_ok(np.array([[value_at(by, s, t, 0)]]), np.array([[value_at(by, s, t, 1)]]), share)[0])
+                   for s in (row.k1, row.k2)]
+            if any(low):
+                keep[i, j] = False
+                role[i, j] = "both" if all(low) else ("K1" if low[0] else "K2")
+    return keep, role
+
+
+def last_diagnostics(kelly_leads=(10, 50, 100, 160, 200), shift_leads=(10, 100, 160)):
+    """POST HOC 12 (after the outside review of post hoc 11; no new rule; changes no class; the map's analyses are
+    frozen after this):
+    (a) Kelly skewness by lead and the shift function, case and placebo, on the set of post hoc 11's data-quality rule
+        (cells where K1 or K2 ran below 80% of its programme removed), next to the full set;
+    (b) the removed cells at 10 and 160 ms: which kept shot was low, the low kept shot's last window against L's loss
+        time, and its ending group;
+    (c) the plasma-current median cluster difference at 160 ms by campaign, case and placebo, and their paired
+        difference (cluster bootstrap)."""
+    from scripts import saddle_correction as sc, twin_check
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    names = list(td.SIGNALS)
+    i_ip = names.index("ip_abs")
+    collected, kept, campaign, t_loss = tv.mast_inputs()
+    cluster = tv.clusters(kept)
+    case, ctrl = tv.cells(collected, tv.MAIN_LEADS, len(names))
+    windows, _ = sc.load_tables()
+    members = set(kept["shot_id"]) | set(kept["k1"]) | set(kept["k2"])
+    by = td.by_shot(windows[windows["shot_id"].isin(members)][["shot_id", "t_end", "ip_abs_mean", "ref_mean"]],
+                    signals=["ip_abs", "ref"])
+    keep, role = kept_low_mask(collected, t_loss, by)
+    full = {"case": tv.cluster_values(case, cluster), "placebo": tv.cluster_values(ctrl, cluster)}
+    masked = {"case": tv.cluster_values(np.where(keep[None], case, np.nan), cluster),
+              "placebo": tv.cluster_values(np.where(keep[None], ctrl, np.nan), cluster)}
+    lines = ["Twin divergence, POST HOC 12 (last; after post hoc 11): the 80%-rule set, the removed cells, and the "
+             "plasma current by campaign (A).", "", "(a) Kelly skewness, full set and 80%-rule set (cluster values):"]
+    for h in kelly_leads:
+        k = tv.MAIN_LEADS.index(h)
+        parts = []
+        for label, d in (("full", full), ("80% rule", masked)):
+            for arm in ("case", "placebo"):
+                kk, lo, hi = kelly_interval(d[arm][i_ip, k])
+                parts.append(f"{label} {arm} {kk:+.3f} ({lo:+.3f} to {hi:+.3f})")
+        lines.append(f"  {h:>3} ms: " + "; ".join(parts))
+    lines += ["", "  shift function on the 80%-rule set, case minus placebo (paired cluster bootstrap):"]
+    for h in shift_leads:
+        k = tv.MAIN_LEADS.index(h)
+        lines.append(f"  {h} ms:")
+        for q, x, y, d, lo, hi in shift_function(masked["case"][i_ip, k], masked["placebo"][i_ip, k]):
+            lines.append(f"    {q:>2}%: case {x:+.0f}, placebo {y:+.0f}; difference {d:+.0f} ({lo:+.0f} to {hi:+.0f})")
+    labels = pd.read_csv(td.LABELS_CSV)
+    group = twin_check.groups(labels)
+    lines += ["", "(b) Removed cells (kept shot below 80% of its programme):"]
+    for h in (10, 160):
+        i = tv.MAIN_LEADS.index(h)
+        sel = np.where(~keep[i])[0]
+        roles = pd.Series(role[i, sel]).value_counts().to_dict()
+        gaps, ends = [], []
+        for j in sel:
+            row = collected[j][0]
+            shot = row.k1 if role[i, j] in ("K1", "both") else row.k2
+            if shot in by:
+                gaps.append((by[shot][0][-1] * td.STRIDE_S - float(t_loss[row.shot_id])) * 1000)
+            ends.append(group.get(int(shot), "unknown"))
+        g = np.asarray(gaps, dtype=float)
+        ends = pd.Series(ends).value_counts().to_dict()
+        lines.append(f"  {h} ms: {len(sel):,} triplets; low kept shot {roles}; its last window end minus L's loss time "
+                     f"median {np.median(g):+.0f} ms (quartiles {np.percentile(g, 25):+.0f} to "
+                     f"{np.percentile(g, 75):+.0f}); ended before L's loss {np.mean(g < 0):.0%}; ending groups {ends}")
+    k160 = tv.MAIN_LEADS.index(160)
+    cl_campaign = {}
+    for j, (row, *_) in enumerate(collected):
+        cl_campaign.setdefault(cluster[j], campaign.get(int(row.shot_id), "Unknown"))
+    camp = np.array([cl_campaign.get(c, "Unknown") for c in range(full["case"].shape[-1])])
+    lines += ["", "(c) Plasma-current median cluster difference at 160 ms by campaign (cluster bootstrap):"]
+    for cname in sorted(set(camp)):
+        sel = camp == cname
+        a, b = full["case"][i_ip, k160, sel], full["placebo"][i_ip, k160, sel]
+        ma, alo, ahi, n = median_interval(a)
+        mb, blo, bhi, _ = median_interval(b)
+        _, _, _, d, dlo, dhi = shift_function(a, b, qs=(50,))[0]
+        lines.append(f"  {cname:<8} case {ma:+.0f} ({alo:+.0f} to {ahi:+.0f}), placebo {mb:+.0f} ({blo:+.0f} to "
+                     f"{bhi:+.0f}); difference {d:+.0f} ({dlo:+.0f} to {dhi:+.0f}); {n:,} clusters")
+    out = "\n".join(lines)
+    with open(os.path.join(folder, "posthoc12.txt"), "w") as f:
+        f.write(out + "\n")
+    print(out)
+    for i in range(0, len(out), 3400):
+        notify.send(f"Twin divergence, post hoc 12 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--synthetic", action="store_true")
@@ -1647,6 +1750,7 @@ if __name__ == "__main__":
     ap.add_argument("--kelly-beam", action="store_true")
     ap.add_argument("--shift-figure", action="store_true")
     ap.add_argument("--final-checks", action="store_true")
+    ap.add_argument("--last-diagnostics", action="store_true")
     args = ap.parse_args()
     if args.synthetic:
         print("\n".join(synthetic_check()))
@@ -1674,5 +1778,7 @@ if __name__ == "__main__":
         shift_figure()
     elif args.final_checks:
         final_checks()
+    elif args.last_diagnostics:
+        last_diagnostics()
     else:
         main()

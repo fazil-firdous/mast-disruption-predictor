@@ -2866,3 +2866,53 @@ Post hoc (labelled; changes no class). `scripts/twin_posthoc.py --tail`.
   and 184). In the largest cell (both beams on) there is no contrast and its interval excludes +867 A. Solenoid rate
   and beta_N show no within-state contrast except in the small later-off cell. Effective sample size of the post hoc
   10 reweighting 1,902 of 2,263 (largest weight 3.41).
+
+### Replication on the one-repeat sample (8 Dec; frozen plan with amendments 1-3, run once)
+Run started 14:10:19 UTC at the merged commit 8be1e37 (working tree clean). Amendment 4 (reading rules) was committed
+at 14:12:35 UTC, after the start; the time the output was written and first read is recorded in the plan's trail.
+- **H1** (all pairs: 437 pairs, 218 clusters): median L - K1 plasma current at 160 ms +1,404 A (+416 to +2,901);
+  one-sided sign-flip p 0.0365, two-sided 0.0730 -> replicated; interval reaches the +867 A benchmark.
+  Robustness (amendment 4 reading): no shared kept shot +1,015 A (-1,214 to +2,805; 130 clusters; p 0.163); gap at
+  most 6 shots +773 A (-983 to +1,841; 156 clusters; p 0.199). Both have the full sample's sign and overlapping
+  intervals: they agree, and neither is significant alone (power 39% and 44%).
+- **H2**: the lost shot had the beam in 77 of 84 discordant pairs (0.917) against the main placebo's 0.618;
+  difference +0.298, joint component bootstrap 5th-95th percentile +0.213 to +0.374 -> replicated (44 contributing
+  components). The subsets have fewer than 30 contributing components (18 and 27): not evaluable.
+- Descriptive only: tracking error at 160 ms +1,382 A; plasma current at 10, 100 and 200 ms +3,459, +1,861 and
+  +635 A.
+- Reading: in held-out lost discharges the plasma current at 160 ms was again above the kept repeat's, and the beam
+  was again far more often on in the lost discharge. The sample has no placebo, its gaps are larger, 40% of its pairs
+  reuse a kept shot of the map, and H1 does not separate the plasma-current difference from beam use; H2 was a
+  low-risk test and lends no weight to H1.
+
+### Post hoc 9 results (rerun unchanged)
+10% trimmed mean, case minus placebo: 10 ms +4,917 A (+2,278 to +7,659), 160 ms +1,574 A (+521 to +2,660), 200 ms
++919 A (-323 to +2,107); at 160 ms case +1,689 A, between its median and mean. Beam-state counts and medians barely
+change between 0.05, 0.1 and 0.2 MW. Own change from 30 to 10 ms: L -1,199 A, K1 -1,725 A, K2 -1,905 A. Comment
+flags: 84 of 3,165 lost shots carry an experiment word, none among the 20 largest clusters at 160 or 10 ms; rule not
+met, no sensitivity map.
+
+### Post hoc 10 results (rerun unchanged; read after post hoc 11)
+- **Kelly skewness and sign share by lead** (cluster values; paired cluster bootstrap): case Kelly +0.505 at 10 ms
+  falling to +0.237 at 160 ms and +0.182 at 200 ms; placebo between -0.125 and +0.164 throughout. The difference
+  excludes zero at 10, 50 and 100 ms (+0.425, +0.433, +0.297), not at 160 ms (+0.236, -0.079 to +0.464) or beyond.
+  The sign share (L above K1, against K1 above K2) is the reverse: +0.037 and +0.039 at 10 and 50 ms (intervals
+  include zero), +0.068 (+0.018 to +0.121) at 100 ms and +0.075 (+0.020 to +0.130) at 160 ms. Near the loss the
+  contrast is a right tail; at 100-160 ms it is a modest shift of the centre.
+- **Beam share** among beam-discordant triplets (later shot has the beam): case 0.83-0.86 against placebo 0.59-0.63
+  at 10, 100 and 160 ms and at 0.05, 0.1 and 0.2 MW; difference +0.23 to +0.24 with intervals from about +0.13 to
+  +0.34 throughout. Not sensitive to the threshold.
+- **Beam-standardised median** (case reweighted to the placebo's beam-state mix; triplet-level medians; whole-cluster
+  bootstrap): 160 ms plain +462 A (-105 to +1,115), standardised +379 A (-170 to +952). By the reading rule fixed
+  before the output (interval includes zero and point estimate under half the plain): 379 is not under 231, so it is
+  reported as "present after reweighting"; both intervals include zero at this triplet-level statistic, and the
+  standardised interval is 1,122 A wide. Not read at other leads by the rule; descriptively, 10 ms plain +1,199 A
+  (+62 to +2,344), standardised +308 A (-613 to +1,258); 100 ms plain +345 A, standardised -56 A. The per-state
+  values at 160 ms are those of post hoc 11.
+- **Levels of the 20 largest clusters** (descriptive; the flags below were defined after the table was seen): at
+  160 ms 15 of 20 have L above K1. Of these 15, K1 ran below 80% of its programme at that time in 9, K1's last window
+  ended before L's in 9 (8 of them overlap), the two programmes differed by more than 5% at that time in 6 (most
+  early in the discharge, t 0.10-0.15 s), and one (30367) has none of these. At 10 ms 18 of 20 have L above K1; in
+  17 of the 18 K1 was below 80% of its programme, in 7 K2 was too, while L stayed near its programme. The largest
+  values are kept repeats that had already lost current, or were on a different programme, at that time; this is
+  the kept-repeat limit, and it is why the median, not the mean, is the statistic.
