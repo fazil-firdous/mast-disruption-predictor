@@ -2796,3 +2796,24 @@ Post hoc (labelled; changes no class). `scripts/twin_posthoc.py --beam-placebo`,
 - **Synthetic validation, placebo alone (post hoc, labelled):** the placebo alone flagged the drift in D 20/20, PD
   20/20 and L 19/20, the check that operated on MAST since the far family could not run.
 
+## 2026-12-08 - Twin divergence, post hoc 6: the case-placebo contrast is in the tracking error, not the programme
+
+Post hoc (labelled; changes no class). `scripts/twin_posthoc.py --tail`.
+- **Additive means (paired cluster bootstrap), case minus placebo.** At 160 ms: programmed residual +34 A (-1,576 to
+  +1,703); tracking error +4,767 A (+604 to +9,134); measured current +4,801 A (+209 to +9,546). Case tracking error
+  +3,582 A (+1,572 to +5,834), placebo -1,185 A (-3,747 to +1,195). At 100 ms: programme +31 A, tracking error +6,075 A
+  (+2,541 to +9,633). At 10 ms: programme -293 A, tracking error +13,202 A (+6,826 to +20,155). At 200 ms the tracking
+  error difference is +3,659 A (-1,043 to +9,139).
+- **Sign test (plasma current).** Case share of clusters with L above K1: 0.566-0.582 at 10-200 ms (p at most
+  2.1e-4); 0.550 at 300 ms (p 0.14). Placebo 0.505-0.534 (at 50 ms 0.534, 0.501 to 0.568, p 0.046).
+- **Quantiles at 160 ms** (10/25/50/75/90%): case -9,054 / -2,851 / +923 / +5,964 / +17,095 A; placebo -12,497 /
+  -3,692 / +56 / +3,656 / +12,632 A. Above +5 kA 28.1% against 20.6%; below -5 kA 16.7% against 20.7%. Both arms are
+  wide; the case differences are larger in the upper quartile and less negative in the lower tail.
+- **Strict programme split** (every triplet zero): 160 ms case +803 A (+466 to +1,251; 553 clusters), placebo -37 A
+  (-345 to +290; 574). Only 0-3 clusters per lead are zero by the mean but not strictly.
+- **Within campaign** (tracking error vs beam power, 160 ms): case M5 +0.455, M6 +0.447, M7 +0.414, M8 +0.200, M9
+  -0.048 (-0.313 to +0.207); placebo M5 +0.385, M6 +0.524, M7 +0.411, M8 +0.374, M9 +0.128. Pooled within campaign
+  case +0.360 (+0.286 to +0.429), placebo +0.404 (+0.330 to +0.470): not carried by campaign. Equal association in
+  both arms cannot by itself show whether beam power accounts for the case difference (post hoc 7 stratifies).
+- **Order of reading, with file times:** see the protocol's deviations (mast.txt 14:18:34 UTC, after amendment 11).
+
