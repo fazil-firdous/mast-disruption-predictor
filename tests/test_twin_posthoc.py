@@ -130,3 +130,18 @@ def test_trimmed_words_top():
     cluster = np.array([0, 0, 1, 2])
     case_row = np.array([1.0, -5.0, 2.0, np.nan])
     assert tp.top_triplets(np.array([3.0, 2.0, np.nan]), case_row, cluster, n_top=2) == [1, 2]
+
+
+def test_standardised_median_and_boot():
+    assert tp.weighted_median([1.0, 2.0, 3.0], [1, 1, 1]) == 2.0
+    assert tp.weighted_median([1.0, 2.0, 3.0], [0, 0, 1]) == 3.0
+    # case: 3 'both on' at 0 and 1 'later on' at 10; placebo: 1 'both on' at 0 and 3 'later on' at 10
+    ip_c = np.array([0.0, 0.0, 0.0, 10.0])
+    st_c = np.array(["both on"] * 3 + ["later on, earlier off"])
+    ip_p = np.array([0.0, 10.0, 10.0, 10.0])
+    st_p = np.array(["both on"] + ["later on, earlier off"] * 3)
+    w, mc, mp = tp.standardised_median(ip_c, st_c, ip_p, st_p)
+    assert mc == 0.0 and mp == 10.0 and w == 10.0
+    assert np.isclose(tp.later_on_share(np.array(["later on, earlier off"] * 3 + ["later off, earlier on"])), 0.75)
+    lo, hi = tp.cluster_boot(np.array([0, 0, 1, 1]), lambda i: float(len(i)), n_boot=50)
+    assert lo == hi == 4.0

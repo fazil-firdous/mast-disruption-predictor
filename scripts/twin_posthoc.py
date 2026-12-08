@@ -1197,6 +1197,229 @@ def summary_and_flags(leads=(10, 50, 100, 160, 200), thresholds=(0.05e6, 0.1e6, 
         notify.send(f"Twin divergence, post hoc 9 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
 
 
+STATES = ("both on", "both off", "later on, earlier off", "later off, earlier on", "missing")
+
+
+def weighted_median(x, w):
+    x, w = np.asarray(x, dtype=float), np.asarray(w, dtype=float)
+    ok = np.isfinite(x) & (w > 0)
+    if not ok.any():
+        return np.nan
+    o = np.argsort(x[ok])
+    xs, cw = x[ok][o], np.cumsum(w[ok][o])
+    return float(xs[np.searchsorted(cw, 0.5 * cw[-1])])
+
+
+def standardised_median(ip_c, st_c, ip_p, st_p):
+    """Median of the case values reweighted to the placebo's state mix (weight of a case triplet in state s:
+    share of s among placebo triplets / share among case triplets), and the plain case and placebo medians."""
+    ok_c, ok_p = np.isfinite(ip_c), np.isfinite(ip_p)
+    w = np.zeros(len(ip_c))
+    for s in STATES:
+        pc, pp = np.mean(st_c[ok_c] == s), np.mean(st_p[ok_p] == s)
+        if pc > 0:
+            w[(st_c == s) & ok_c] = pp / pc
+    return weighted_median(ip_c, w), float(np.median(ip_c[ok_c])), float(np.median(ip_p[ok_p]))
+
+
+def cluster_boot(cluster, stat, n_boot=N_BOOT, seed=42):
+    """Percentile interval of stat(index array) over a whole-cluster bootstrap of triplet indices."""
+    groups = [np.where(cluster == c)[0] for c in np.unique(cluster)]
+    rng = np.random.default_rng(seed)
+    draws = []
+    for _ in range(n_boot):
+        pick = rng.integers(0, len(groups), len(groups))
+        draws.append(stat(np.concatenate([groups[i] for i in pick])))
+    draws = np.asarray(draws, dtype=float)
+    lo, hi = np.nanpercentile(draws, [2.5, 97.5], axis=0)
+    return lo, hi
+
+
+def later_on_share(states):
+    """Share of beam-discordant triplets in which the later shot has the beam."""
+    up, down = np.sum(states == "later on, earlier off"), np.sum(states == "later off, earlier on")
+    return up / (up + down) if up + down else np.nan
+
+
+def kelly_beam_levels(leads=(10, 50, 100, 160, 200, 300), beam_leads=(10, 100, 160), n_top=20):
+    """POST HOC 10 (after post hoc 7 and 8 and the outside review of the combined draft were read; changes no class):
+    (a) Kelly skewness of the plasma-current cluster difference by lead, case and placebo, and the paired difference;
+        sign-test share (later shot higher) case minus placebo (paired cluster bootstrap);
+    (b) beam composition at 0.05, 0.1 and 0.2 MW: share of beam-discordant triplets where the later shot has the beam,
+        case against placebo (whole-cluster bootstrap);
+    (c) the case-minus-placebo plasma-current median (triplet level) before and after reweighting the case to the
+        placebo's beam-state mix at 0.1 MW (states: both on, both off, later on, later off, missing), and per state;
+    (d) plasma-current levels of L, K1 and K2 for the triplets of post hoc 8 (e): at the lead, the programme of L and
+        K1, each shot's highest window mean and its last window end, so it can be read whether L was high or K1 low."""
+    from scripts import saddle_correction as sc
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    names = list(td.SIGNALS)
+    i_ip = names.index("ip_abs")
+    collected, kept, campaign, t_loss = tv.mast_inputs()
+    cluster = tv.clusters(kept)
+    case, ctrl = tv.cells(collected, tv.MAIN_LEADS, len(names))
+    dc = {"case": tv.cluster_values(case, cluster), "placebo": tv.cluster_values(ctrl, cluster)}
+    lines = ["Twin divergence, POST HOC 10: Kelly skewness by lead, beam composition, beam-standardised medians and "
+             "plasma-current levels of the largest clusters (A; after post hoc 7 and 8 were read).", "",
+             "(a) Kelly skewness and sign-test share by lead (cluster values; paired cluster bootstrap):"]
+    rng_seed = 42
+    for h in leads:
+        k = tv.MAIN_LEADS.index(h)
+        a, b = dc["case"][i_ip, k], dc["placebo"][i_ip, k]
+        ka, kalo, kahi = kelly_interval(a)
+        kb, kblo, kbhi = kelly_interval(b)
+        rng = np.random.default_rng(rng_seed)
+        dk, ds = [], []
+        for _ in range(N_BOOT):
+            t = rng.integers(0, len(a), len(a))
+            dk.append(kelly(a[t]) - kelly(b[t]))
+            ds.append(sign_share(a[t])[0] - sign_share(b[t])[0])
+        dklo, dkhi = np.nanpercentile(dk, [2.5, 97.5])
+        dslo, dshi = np.nanpercentile(ds, [2.5, 97.5])
+        sa, sb = sign_share(a)[0], sign_share(b)[0]
+        lines.append(f"  {h:>3} ms: Kelly case {ka:+.3f} ({kalo:+.3f} to {kahi:+.3f}), placebo {kb:+.3f} ({kblo:+.3f} "
+                     f"to {kbhi:+.3f}), difference {ka - kb:+.3f} ({dklo:+.3f} to {dkhi:+.3f}); share case {sa:.3f}, "
+                     f"placebo {sb:.3f}, difference {sa - sb:+.3f} ({dslo:+.3f} to {dshi:+.3f})")
+    windows, _ = sc.load_tables()
+    members = set(kept["shot_id"]) | set(kept["k1"]) | set(kept["k2"])
+    cols = ["ip_abs", "ref", "pnbi"]
+    by = td.by_shot(windows[windows["shot_id"].isin(members)][["shot_id", "t_end"] + [f"{c}_mean" for c in cols]],
+                    signals=cols)
+    k_ip, k_ref, k_nbi = 0, 1, 2
+
+    def at(lead, h):
+        hit = np.where((lead >= h - 1e-6) & (lead < h + tv.STEP_MS - 1e-6))[0]
+        return hit[-1] if len(hit) else None
+
+    lines += ["", "(b) Beam-discordant triplets: share in which the later shot has the beam (case: L on, K1 off; "
+              "placebo: K1 on, K2 off); whole-cluster bootstrap:"]
+    per_lead = {}
+    for h in beam_leads:
+        beams, ip_c, ip_p = [], [], []
+        for (row, lead, c, kd) in collected:
+            lead = np.asarray(lead, dtype=float)
+            j = at(lead, h)
+            if j is None:
+                beams.append((np.nan,) * 3), ip_c.append(np.nan), ip_p.append(np.nan)
+                continue
+            t = float(t_loss[row.shot_id]) - lead[j] / 1000
+            beams.append(tuple(value_at(by, s, t, k_nbi) for s in (row.shot_id, row.k1, row.k2)))
+            ip_c.append(c[j, i_ip])
+            ip_p.append(kd[j, i_ip])
+        per_lead[h] = (beams, np.asarray(ip_c), np.asarray(ip_p))
+        for thr in (0.05e6, 0.1e6, 0.2e6):
+            st_c = np.array([beam_state(b[0], b[1], thr) for b in beams])
+            st_p = np.array([beam_state(b[1], b[2], thr) for b in beams])
+            lo, hi = cluster_boot(cluster, lambda i: later_on_share(st_c[i]) - later_on_share(st_p[i]))
+            n_c = int(np.isin(st_c, STATES[2:4]).sum())
+            n_p = int(np.isin(st_p, STATES[2:4]).sum())
+            sc_, sp_ = later_on_share(st_c), later_on_share(st_p)
+            lines.append(f"  {h:>3} ms, on = at least {thr / 1e6:.2f} MW: case {sc_:.3f} of {n_c:,}, placebo {sp_:.3f} "
+                         f"of {n_p:,}; difference {sc_ - sp_:+.3f} ({lo:+.3f} to {hi:+.3f})")
+    lines += ["", "(c) Plasma-current difference (triplet level), case minus placebo median, plain and with the case "
+              "reweighted to the placebo's beam-state mix (on = at least 0.1 MW); whole-cluster bootstrap; then per "
+              "state:"]
+    for h in beam_leads:
+        beams, ip_c, ip_p = per_lead[h]
+        st_c = np.array([beam_state(b[0], b[1]) for b in beams])
+        st_p = np.array([beam_state(b[1], b[2]) for b in beams])
+
+        def stat(i):
+            w, mc, mp = standardised_median(ip_c[i], st_c[i], ip_p[i], st_p[i])
+            return [mc - mp, w - mp]
+
+        (lo1, lo2), (hi1, hi2) = cluster_boot(cluster, stat)
+        w, mc, mp = standardised_median(ip_c, st_c, ip_p, st_p)
+        lines.append(f"  {h:>3} ms: plain {mc - mp:+.0f} ({lo1:+.0f} to {hi1:+.0f}); standardised {w - mp:+.0f} "
+                     f"({lo2:+.0f} to {hi2:+.0f}) [case {mc:+.0f}, standardised case {w:+.0f}, placebo {mp:+.0f}]")
+        for s in STATES:
+            def stat_s(i, s=s):
+                a, b = ip_c[i][st_c[i] == s], ip_p[i][st_p[i] == s]
+                a, b = a[np.isfinite(a)], b[np.isfinite(b)]
+                return np.median(a) - np.median(b) if len(a) and len(b) else np.nan
+            a = ip_c[(st_c == s) & np.isfinite(ip_c)]
+            b = ip_p[(st_p == s) & np.isfinite(ip_p)]
+            if not len(a) or not len(b):
+                continue
+            lo, hi = cluster_boot(cluster, stat_s)
+            lines.append(f"      {s:<22} case {np.median(a):+.0f} ({len(a):,}), placebo {np.median(b):+.0f} "
+                         f"({len(b):,}); difference {np.median(a) - np.median(b):+.0f} ({lo:+.0f} to {hi:+.0f})")
+    lines += ["", "(d) Plasma-current levels (kA) for the triplets of post hoc 8 (e): at the lead, measured L / K1 / K2 "
+              "and programme L / K1; highest window mean L / K1 / K2; last window end L / K1 / K2 (s):"]
+    for h in (160, 10):
+        k = tv.MAIN_LEADS.index(h)
+        lines.append(f"  {h} ms:")
+        for j in top_triplets(dc["case"][i_ip, k], case[i_ip, k], cluster, n_top):
+            row, lead, *_ = collected[j]
+            lead = np.asarray(lead, dtype=float)
+            t = float(t_loss[row.shot_id]) - lead[at(lead, h)] / 1000
+            shots = (row.shot_id, row.k1, row.k2)
+            ip = [value_at(by, s, t, k_ip) / 1e3 for s in shots]
+            ref = [value_at(by, s, t, k_ref) / 1e3 for s in shots[:2]]
+            peak = [np.nanmax(by[s][1][:, k_ip]) / 1e3 if s in by else np.nan for s in shots]
+            end = [by[s][0][-1] * td.STRIDE_S if s in by else np.nan for s in shots]
+            lines.append(f"    L {row.shot_id} (t {t:.3f} s): measured {ip[0]:.0f} / {ip[1]:.0f} / {ip[2]:.0f}; "
+                         f"programme {ref[0]:.0f} / {ref[1]:.0f}; highest {peak[0]:.0f} / {peak[1]:.0f} / "
+                         f"{peak[2]:.0f}; last window {end[0]:.3f} / {end[1]:.3f} / {end[2]:.3f}")
+    out = "\n".join(lines)
+    with open(os.path.join(folder, "posthoc10.txt"), "w") as f:
+        f.write(out + "\n")
+    print(out)
+    for i in range(0, len(out), 3400):
+        notify.send(f"Twin divergence, post hoc 10 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
+
+
+def draw_shift(rows, path):
+    """rows: {lead: [(q, case, placebo, difference, lo, hi)]} -> small multiples of the shift function (kA)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    leads = sorted(rows)
+    fig, axes = plt.subplots(1, len(leads), figsize=(2.3 * len(leads), 2.8))
+    axes = np.atleast_1d(axes)
+    for ax, h in zip(axes, leads):
+        r = np.array([x[:1] + x[3:] for x in rows[h]], dtype=float)
+        q, d, lo, hi = r[:, 0], r[:, 1] / 1e3, r[:, 2] / 1e3, r[:, 3] / 1e3
+        x = np.arange(len(q))  # quantiles evenly spaced, so labels do not collide
+        ax.axhline(0, color="#888888", lw=0.8, zorder=1)
+        ax.vlines(x, lo, hi, color="#2a5d8f", lw=2, zorder=2)
+        ax.plot(x, d, "o", ms=5, color="#2a5d8f", mec="white", mew=1, zorder=3)
+        ax.set_title(f"{h} ms before the loss", fontsize=9)
+        ax.set_xticks(x)
+        ax.set_xticklabels([f"{int(v)}" for v in q], fontsize=7)
+        ax.set_xlabel("quantile (%)", fontsize=8)
+        ax.tick_params(labelsize=7)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+    axes[0].set_ylabel("case minus placebo (kA)", fontsize=8)
+    fig.suptitle("Figure S1. Shift function of the plasma-current cluster difference (L-K1 against K1-K2); "
+                 "95% paired cluster bootstrap; each panel has its own scale", fontsize=8)
+    fig.tight_layout()
+    for ext in ("png", "pdf"):
+        fig.savefig(f"{path}.{ext}", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+def shift_figure(leads=(10, 50, 100, 160, 200)):
+    """Figure S1 (post hoc; draws post hoc 8's shift function at five leads; computes nothing new beyond the two
+    extra leads): saves figure_s1_shift.png/pdf and shift_function.csv and sends the figure."""
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    names = list(td.SIGNALS)
+    i_ip = names.index("ip_abs")
+    collected, kept, *_ = tv.mast_inputs()
+    cluster = tv.clusters(kept)
+    case, ctrl = tv.cells(collected, tv.MAIN_LEADS, len(names))
+    dc_c, dc_p = tv.cluster_values(case, cluster), tv.cluster_values(ctrl, cluster)
+    rows = {h: shift_function(dc_c[i_ip, tv.MAIN_LEADS.index(h)], dc_p[i_ip, tv.MAIN_LEADS.index(h)]) for h in leads}
+    pd.DataFrame([(h,) + r for h in leads for r in rows[h]],
+                 columns=["lead_ms", "quantile", "case", "placebo", "difference", "lo", "hi"]).to_csv(
+        os.path.join(folder, "shift_function.csv"), index=False)
+    path = os.path.join(folder, "figure_s1_shift")
+    draw_shift(rows, path)
+    print("written", path)
+    notify.send_file(path + ".png", "Twin divergence, Figure S1 (shift function)")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--synthetic", action="store_true")
@@ -1209,6 +1432,8 @@ if __name__ == "__main__":
     ap.add_argument("--closeness", action="store_true")
     ap.add_argument("--referee", action="store_true")
     ap.add_argument("--summary-flags", action="store_true")
+    ap.add_argument("--kelly-beam", action="store_true")
+    ap.add_argument("--shift-figure", action="store_true")
     args = ap.parse_args()
     if args.synthetic:
         print("\n".join(synthetic_check()))
@@ -1230,5 +1455,9 @@ if __name__ == "__main__":
         referee_checks()
     elif args.summary_flags:
         summary_and_flags()
+    elif args.kelly_beam:
+        kelly_beam_levels()
+    elif args.shift_figure:
+        shift_figure()
     else:
         main()

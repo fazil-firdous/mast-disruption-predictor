@@ -2817,3 +2817,28 @@ Post hoc (labelled; changes no class). `scripts/twin_posthoc.py --tail`.
   both arms cannot by itself show whether beam power accounts for the case difference (post hoc 7 stratifies).
 - **Order of reading, with file times:** see the protocol's deviations (mast.txt 14:18:34 UTC, after amendment 11).
 
+
+### Post hoc 7 and 8 results (8 Dec; labelled; no class changed)
+- **Closeness of each map** (largest |T|, cell, global p): primary case 6.68 (solenoid current, 180 ms; p 0.000),
+  placebo 2.91 (line density, 50 ms; p 0.149); cell-matched placebo 3.03 (p 0.104); gap-matched placebo 2.54 (p
+  0.495); beam-matched case 2.84 (solenoid current, 250 ms; p 0.339), placebo 3.19 (p 0.154). No placebo map came
+  near its critical value; the beam-matched case map did not either.
+- **Sign test along the plasma-current run:** the exact sign test agrees at every cell 10-160 ms (shares 0.564-0.582).
+- **Tracking error within beam-power tertiles (160 ms), case minus placebo median:** lowest tertile +1,333 A (+32 to
+  +2,295), middle +82 A (-417 to +902), highest +879 A (-193 to +2,123). The highest tertile has a large tracking
+  error in both arms (case +3,931 A, placebo +3,053 A).
+- **Gaps:** programme-zero clusters are closer repeats (L-K1 median 2 shots, adjacent 42%) than the rest (3; 24%).
+- **Shift function (160 ms), case minus placebo:** 25% +841 A (-229 to +1,831), 50% +867 A (+242 to +1,506), 75%
+  +2,307 A (+1,044 to +3,776); 10% and 90% intervals include zero. Kelly skewness case +0.237 (+0.088 to +0.364),
+  placebo +0.001 (-0.148 to +0.252); at 10 ms +0.505 against +0.079, at 100 ms +0.356 against +0.058.
+- **Solenoid current:** at the flat-top start the case difference is small (median +29.6 A, +1.5 to +66.7); its rate
+  of change at 160 ms differs (+3,283 A/s, +1,881 to +5,808; placebo +369 A/s) while K1's own slope is -193 kA/s, so
+  the lost shot's solenoid current falls about 2% more slowly. The rate difference correlates with the beam-power
+  difference equally in both arms (+0.412 against +0.452).
+- **Beam states at 160 ms (0.1 MW):** among beam-discordant triplets the later shot had the beam in 327 of 381 case
+  triplets and 298 of 482 placebo triplets. With both beams on, the plasma-current medians were -121 A (case) and
+  -8 A (placebo). Post hoc 10 tests this at cluster level and reweights the beam-state mix.
+- **Own change 30 to 10 ms:** L median -1,199 A, K1 -1,725 A; no median rise towards the loss.
+- **Largest clusters:** hundreds of kA at both leads; one technical word (a solenoid power-supply trip, 23011), no
+  experiment word. Several comments describe the kept repeat or the setup as different ("as required", "previous
+  problem"); post hoc 10 prints the levels.
