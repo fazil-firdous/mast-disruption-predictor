@@ -5,10 +5,11 @@ the map) are compared with that repeat, L - K1, at the window ending 160 ms befo
 before this sample's differences were computed:
   H1: the median cluster difference of the plasma current at 160 ms is positive;
   H2: among pairs with exactly one beam on at 160 ms (window mean at least 0.1 MW), the share in which L has the
-      beam exceeds 0.618 (the main set's placebo share).
+      beam exceeds the main set's placebo share (0.618; amendment 1: two-sample form, both shares bootstrapped).
 Run once; every outcome is reported.
 
-    python scripts/twin_replication.py     # writes RESULTS_DIR/twin_divergence/replication.txt and sends it
+    python scripts/twin_replication.py --counts   # amendment 1: counts and power only, before the run
+    python scripts/twin_replication.py            # the run: writes RESULTS_DIR/twin_divergence/replication.txt
 """
 import os
 import sys
@@ -25,8 +26,10 @@ LEAD = 160
 DESCRIPTIVE_LEADS = (10, 100, 200)
 BEAM_ON_W = 1e5
 BEAM_THRESHOLDS = (0.05e6, 0.2e6)  # descriptive only
-H2_NULL = 0.618  # 298 of 482 in the main set's placebo at 160 ms, 0.1 MW
-PRIMARY_MEDIAN = 923.0  # main-set median at 160 ms (A); used only to name an inconclusive outcome
+H2_NULL = 0.618  # 298 of 482 in the main set's placebo at 160 ms, 0.1 MW (benchmark; the test uses the two-sample form)
+REFERENCE = 867.0  # amendment 1: main-set case-minus-placebo median at 160 ms (A), for the size flag and "not replicated"
+MAX_GAP = 6  # amendment 1: gap sensitivity, the main set's upper quartile of L - K1
+MAIN_SCALE = 6200.0  # amendment 1: main-set scale at 160 ms (A), from T 4.14 with 762 clusters; for the power table
 N_FLIPS = 2000
 N_BOOT = 2000
 SEED = 42
@@ -109,24 +112,60 @@ def boot(values_fn, n_groups, n_boot=N_BOOT, seed=SEED):
     return np.array([values_fn(rng.integers(0, n_groups, n_groups)) for _ in range(n_boot)], dtype=float)
 
 
+def flip_p_two_sided(values, n_flips=N_FLIPS, seed=SEED):
+    values = np.asarray(values, dtype=float)
+    obs = abs(np.median(values))
+    rng = np.random.default_rng(seed)
+    signs = rng.choice([-1.0, 1.0], size=(n_flips, len(values)))
+    return float(np.mean(np.abs(np.median(signs * values, axis=1)) >= obs))
+
+
 def h1_outcome(p, lo, hi, n):
     if n < MIN_CLUSTERS:
         return "not evaluable (fewer than 30 clusters)"
     if p < 0.05:
         return "replicated"
-    if hi < PRIMARY_MEDIAN:
-        return "not replicated (interval excludes the main-set median)"
+    if hi < REFERENCE:
+        return "not replicated (interval below the main-set case-minus-placebo median)"
     return "inconclusive"
+
+
+def size_flag(lo, hi):
+    return "consistent in size" if hi >= REFERENCE else "smaller than in the main set"
 
 
 def h2_outcome(lo5, hi95, n):
+    """lo5, hi95: 5th and 95th percentiles of (new share - main placebo share) (amendment 1: two-sample form)."""
     if n < MIN_CLUSTERS:
         return "not evaluable (fewer than 30 discordant pairs)"
-    if lo5 > H2_NULL:
+    if lo5 > 0:
         return "replicated"
-    if hi95 < H2_NULL:
+    if hi95 < 0:
         return "contradicted"
     return "inconclusive"
+
+
+def power(n, effects=(923.0, 600.0, 400.0), scale=MAIN_SCALE):
+    """Approximate one-sided 5% power of the median test with n clusters: SE = 1.2533 scale / sqrt(n)."""
+    from scipy.stats import norm
+    se = 1.2533 * scale / np.sqrt(n)
+    return se, {e: float(norm.cdf(e / se - 1.6449)) for e in effects}
+
+
+def shares_by_cluster(states, cluster, first, second, n_boot=N_BOOT, seed=SEED):
+    """Pooled share first / (first + second) and its whole-cluster bootstrap draws."""
+    states = np.asarray(states)
+    groups = [np.where(cluster == c)[0] for c in np.unique(cluster)]
+    rng = np.random.default_rng(seed)
+
+    def share(idx):
+        s = states[idx]
+        up, down = np.sum(s == first), np.sum(s == second)
+        return up / (up + down) if up + down else np.nan
+
+    draws = np.array([share(np.concatenate([groups[g] for g in rng.integers(0, len(groups), len(groups))]))
+                      for _ in range(n_boot)])
+    return share(np.arange(len(states))), draws
 
 
 def beam_state(p_l, p_k, thr=BEAM_ON_W):
@@ -136,56 +175,56 @@ def beam_state(p_l, p_k, thr=BEAM_ON_W):
     return "both on" if a and b else "both off" if not a and not b else "L only" if a else "K1 only"
 
 
-def analyse(pairs, cluster, rows, label):
-    """rows: per pair dict with ip, te, beam (L, K1) at LEAD and ip at the descriptive leads."""
+def analyse(pairs, cluster, rows, label, main_placebo):
+    """rows: per pair dict with ip, te, beam (L, K1) at LEAD and ip at the descriptive leads. main_placebo: (share,
+    bootstrap draws) of the main set's placebo, later kept shot has the beam, at LEAD and 0.1 MW."""
     lines = [f"== {label}: {len(pairs):,} pairs with a window at {LEAD} ms, {len(np.unique(cluster)):,} clusters"]
+    if not len(pairs):
+        return lines + ["  not evaluable (no pairs)"]
     ip = np.array([r["ip"] for r in rows])
-    cl_ids = np.unique(cluster)
-    groups = [np.where(cluster == c)[0] for c in cl_ids]
     dc = cluster_means(ip, cluster)
     n = len(dc)
-    p = flip_p(dc) if n else np.nan
-    draws = boot(lambda i: np.median(dc[i]), n) if n else np.array([np.nan])
+    p = flip_p(dc)
+    p2 = flip_p_two_sided(dc)
+    draws = boot(lambda i: np.median(dc[i]), n)
     lo, hi = np.nanpercentile(draws, [2.5, 97.5])
     lines.append(f"  H1 plasma current L - K1 at {LEAD} ms: median {np.median(dc):+.0f} A ({lo:+.0f} to {hi:+.0f}); "
-                 f"one-sided sign-flip p {p:.4f}; {n:,} clusters -> {h1_outcome(p, lo, hi, n)}")
+                 f"one-sided sign-flip p {p:.4f} (two-sided {p2:.4f}); {n:,} clusters -> {h1_outcome(p, lo, hi, n)}; "
+                 f"size: {size_flag(lo, hi)} (reference {REFERENCE:+.0f} A)")
     te = cluster_means([r["te"] for r in rows], cluster)
-    lines.append(f"  tracking error at {LEAD} ms (descriptive): median {np.median(te):+.0f} A; {len(te):,} clusters")
+    lines.append(f"  descriptive: tracking error at {LEAD} ms, median {np.median(te):+.0f} A; {len(te):,} clusters")
     for h in DESCRIPTIVE_LEADS:
         v = cluster_means([r["lead_ip"].get(h, np.nan) for r in rows], cluster)
         if len(v):
-            lines.append(f"  plasma current at {h} ms (descriptive): median {np.median(v):+.0f} A; {len(v):,} clusters")
+            lines.append(f"  descriptive: plasma current at {h} ms, median {np.median(v):+.0f} A; {len(v):,} clusters")
     for thr in (BEAM_ON_W,) + BEAM_THRESHOLDS:
         st = np.array([beam_state(r["beam"][0], r["beam"][1], thr) for r in rows])
-
-        def share(idx, st=st):
-            s = st[idx]
-            up, down = np.sum(s == "L only"), np.sum(s == "K1 only")
-            return up / (up + down) if up + down else np.nan
-
         disc = int(np.isin(st, ("L only", "K1 only")).sum())
-        sh = share(np.arange(len(st)))
         if thr == BEAM_ON_W:
-            d = boot(lambda i: share(np.concatenate([groups[g] for g in i])), len(groups))
-            lo5, hi95 = np.nanpercentile(d, [5, 95])
+            sh, d_new = shares_by_cluster(st, cluster, "L only", "K1 only")
+            m_sh, d_main = main_placebo
+            diff = d_new - d_main
+            lo5, hi95 = np.nanpercentile(diff, [5, 95])
             from scipy.stats import binomtest
             k = int(np.sum(st == "L only"))
             bp = binomtest(k, disc, H2_NULL, alternative="greater").pvalue if disc else np.nan
             lines.append(f"  H2 beam at {LEAD} ms (0.10 MW): L has it in {k:,} of {disc:,} discordant pairs, share "
-                         f"{sh:.3f}; cluster-bootstrap 90% interval {lo5:.3f} to {hi95:.3f} against {H2_NULL}; exact "
-                         f"binomial p {bp:.2g} (ignores clusters) -> {h2_outcome(lo5, hi95, disc)}")
-            counts = ", ".join(f"{s} {int(np.sum(st == s)):,}" for s in ("both on", "both off", "L only", "K1 only",
+                         f"{sh:.3f}; main placebo {m_sh:.3f}; difference {sh - m_sh:+.3f}, cluster-bootstrap 5th-95th "
+                         f"percentile {lo5:+.3f} to {hi95:+.3f} -> {h2_outcome(lo5, hi95, disc)}; exact binomial p "
+                         f"against {H2_NULL} {bp:.2g} (ignores clusters and the benchmark's error)")
+            counts = ", ".join(f"{x} {int(np.sum(st == x)):,}" for x in ("both on", "both off", "L only", "K1 only",
                                                                             "missing"))
-            lines.append(f"    states: {counts}")
+            lines.append(f"    states: {counts} (missing = no beam value)")
         else:
-            lines.append(f"  beam at {thr / 1e6:.2f} MW (descriptive): share {sh:.3f} of {disc:,} discordant pairs")
+            sh = shares_by_cluster(st, cluster, "L only", "K1 only", n_boot=1)[0]
+            lines.append(f"  descriptive: beam at {thr / 1e6:.2f} MW, share {sh:.3f} of {disc:,} discordant pairs")
     return lines
 
 
-def main():
+def load_pairs():
+    """(map triplets, one-repeat pairs, per-shot windows, loss times, flat-top start function)."""
     from scripts import saddle_correction as sc, v3_runs
     from src import extras
-    stamp = tv.run_stamp()
     triplets = pd.read_csv(os.path.join(td.OUT_DIR, "triplets.csv"))
     twins = pd.read_csv(os.path.join(twin_check.EVENTS_DIR, "programme_twins.csv"))
     labels = pd.read_csv(td.LABELS_CSV)
@@ -197,39 +236,118 @@ def main():
     by = td.by_shot(windows[windows["shot_id"].isin(members)][["shot_id", "t_end"] + [f"{c}_mean" for c in cols]],
                     signals=cols)
     load = lambda shot: extras.load_extras(int(shot), allow_download=False)  # noqa: E731
+    return triplets, pairs, by, t_loss, lambda shot: v3_runs.flat_top_start(load(shot))
+
+
+def has_lead(by, r, t_loss, start):
+    """Lead series of the pair (bins only are used by the counts), or None."""
+    tq = t_loss.get(r.shot_id, np.nan)
+    if not np.isfinite(tq):
+        return None
+    s = pair_series(by, r.shot_id, r.k1, float(tq), start(r.shot_id))
+    if s is None or at_lead(s[0], LEAD) is None:
+        return None
+    return s
+
+
+def counts():
+    """Amendment 1: counts only, before the run (no difference is computed or printed): pairs, pairs with a window at
+    LEAD, L - K1 shot gaps, clusters, pairs sharing a kept shot with the map, and the approximate power."""
+    triplets, pairs, by, t_loss, start = load_pairs()
+    ok = [r.Index for r in pairs.itertuples() if has_lead(by, r, t_loss, start) is not None]
+    used = pairs.loc[ok].reset_index(drop=True)
+    cluster = joint_clusters(triplets, used)
+    main_shots = set(triplets["shot_id"]) | set(triplets["k1"]) | set(triplets["k2"])
+    alone = np.array([int(k) not in main_shots for k in used["k1"]])
+    gaps = (used["shot_id"] - used["k1"]).to_numpy()
+    n_cl = len(np.unique(cluster))
+    n_alone = len(np.unique(joint_clusters(triplets, used[alone]))) if alone.any() else 0
+    n_gap = len(np.unique(joint_clusters(triplets, used[gaps <= MAX_GAP]))) if (gaps <= MAX_GAP).any() else 0
+    q = np.percentile(gaps, [25, 50, 75]) if len(gaps) else [np.nan] * 3
+    lines = ["Twin divergence, replication COUNTS (amendment 1; no difference computed).", "",
+             f"one-repeat pairs {len(pairs):,}; with a common window at {LEAD} ms after L's flat-top start {len(used):,} "
+             f"in {n_cl:,} clusters",
+             f"L - K1 shot gap: median {q[1]:.0f} (quartiles {q[0]:.0f}-{q[2]:.0f}); at most {MAX_GAP} shots "
+             f"{int((gaps <= MAX_GAP).sum()):,} pairs in {n_gap:,} clusters (main set: 2, 1-6)",
+             f"kept shot also in the map: {int((~alone).sum()):,} pairs; not: {int(alone.sum()):,} pairs in {n_alone:,} "
+             f"clusters"]
+    for label, n in (("all", n_cl), ("no shared kept shot", n_alone), (f"gap at most {MAX_GAP}", n_gap)):
+        if n:
+            se, pw = power(n)
+            lines.append(f"approximate power ({label}, {n:,} clusters; SE of the median {se:.0f} A): " +
+                         ", ".join(f"{e:+.0f} A {v:.0%}" for e, v in pw.items()))
+    out = "\n".join(lines)
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    with open(os.path.join(folder, "replication_counts.txt"), "w") as f:
+        f.write(out + "\n")
+    print(out)
+    notify.send(out)
+
+
+def main_placebo_share():
+    """Main set's placebo at LEAD (0.1 MW): share of beam-discordant triplets with the beam in the later kept shot,
+    with whole-cluster bootstrap draws (seed SEED + 1)."""
+    collected, kept, _, t_loss = tv.mast_inputs()
+    cluster = tv.clusters(kept)
+    from scripts import saddle_correction as sc
+    windows, _ = sc.load_tables()
+    members = set(kept["k1"]) | set(kept["k2"])
+    by = td.by_shot(windows[windows["shot_id"].isin(members)][["shot_id", "t_end", "pnbi_mean"]], signals=["pnbi"])
+    states = []
+    for row, lead, *_ in collected:
+        lead = np.asarray(lead, dtype=float)
+        j = at_lead(lead, LEAD)
+        if j is None:
+            states.append("missing")
+            continue
+        t = float(t_loss[row.shot_id]) - lead[j] / 1000
+        b = int(round(t / td.STRIDE_S))
+
+        def val(shot):
+            if shot not in by:
+                return np.nan
+            bins, v = by[shot]
+            i = np.searchsorted(bins, b)
+            return float(v[i, 0]) if i < len(bins) and bins[i] == b else np.nan
+        states.append(beam_state(val(row.k1), val(row.k2)))
+    return shares_by_cluster(np.array(states), cluster, "L only", "K1 only", seed=SEED + 1)
+
+
+def run(rows_for, used, triplets, main_shots, main_pl, lines):
+    cluster = joint_clusters(triplets, used)
+    lines += analyse(used, cluster, rows_for(np.arange(len(used))), "primary: all pairs (clusters over both samples)",
+                     main_pl)
+    alone = np.array([int(k) not in main_shots for k in used["k1"]])
+    gaps = (used["shot_id"] - used["k1"]).to_numpy()
+    for sel, label in ((alone, "robustness: pairs sharing no discharge with the map"),
+                      (gaps <= MAX_GAP, f"robustness: L - K1 gap at most {MAX_GAP} shots")):
+        idx = np.where(sel)[0]
+        sub = used.iloc[idx].reset_index(drop=True)
+        lines += analyse(sub, joint_clusters(triplets, sub), rows_for(idx), label, main_pl) if len(idx) else \
+            [f"== {label}: no pairs; not evaluable"]
+
+
+def main():
+    stamp = tv.run_stamp()
+    triplets, pairs, by, t_loss, start = load_pairs()
     rows, keep = [], []
     for r in pairs.itertuples():
-        tq = t_loss.get(r.shot_id, np.nan)
-        if not np.isfinite(tq):
-            continue
-        s = pair_series(by, r.shot_id, r.k1, float(tq), v3_runs.flat_top_start(load(r.shot_id)))
+        s = has_lead(by, r, t_loss, start)
         if s is None:
             continue
         lead, diff, vl, v1 = s
         j = at_lead(lead, LEAD)
-        if j is None:
-            continue
-        lead_ip = {}
-        for h in DESCRIPTIVE_LEADS:
-            jj = at_lead(lead, h)
-            if jj is not None:
-                lead_ip[h] = diff[jj, 0]
+        lead_ip = {h: diff[jj, 0] for h in DESCRIPTIVE_LEADS if (jj := at_lead(lead, h)) is not None}
         te = (vl[j, 0] - abs(vl[j, 1])) - (v1[j, 0] - abs(v1[j, 1]))
         rows.append({"ip": diff[j, 0], "te": te, "beam": (vl[j, 2], v1[j, 2]), "lead_ip": lead_ip})
         keep.append(r.Index)
     used = pairs.loc[keep].reset_index(drop=True)
-    cluster = joint_clusters(triplets, used)
     main_shots = set(triplets["shot_id"]) | set(triplets["k1"]) | set(triplets["k2"])
-    lines = ["Twin divergence, REPLICATION on the one-repeat sample (frozen plan; run once).", stamp, "",
-             f"One-repeat pairs: {len(pairs):,} lost shots with exactly one earlier kept repeat; {len(used):,} with a "
-             f"common window at {LEAD} ms after the flat-top start."]
-    lines += analyse(used, cluster, rows, "primary (clusters formed over both samples)")
-    alone = np.array([int(k) not in main_shots for k in used["k1"]])
-    lines.append(f"  pairs whose kept shot is also in the map: {int((~alone).sum()):,}")
-    if alone.any():
-        sub = used[alone].reset_index(drop=True)
-        lines += analyse(sub, joint_clusters(triplets, sub), [rows[i] for i in np.where(alone)[0]],
-                         "sensitivity: pairs sharing no discharge with the map")
+    main_pl = main_placebo_share()
+    lines = ["Twin divergence, REPLICATION on the one-repeat sample (frozen plan with amendment 1; run once).", stamp,
+             "", f"One-repeat pairs: {len(pairs):,}; with a common window at {LEAD} ms after the flat-top start "
+             f"{len(used):,}. Main-set placebo share at {LEAD} ms: {main_pl[0]:.3f}."]
+    run(lambda idx: [rows[i] for i in idx], used, triplets, main_shots, main_pl, lines)
     out = "\n".join(lines)
     folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
     with open(os.path.join(folder, "replication.txt"), "w") as f:
@@ -240,4 +358,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if "--counts" in sys.argv:
+        counts()
+    else:
+        main()
