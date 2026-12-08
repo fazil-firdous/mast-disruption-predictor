@@ -118,3 +118,15 @@ def test_kelly_beam_state_shift():
     a = np.arange(100.0) + 5
     rows = tp.shift_function(a, np.arange(100.0), qs=(10, 50, 90), n_boot=100)
     assert all(np.isclose(d, 5.0) and lo <= d <= hi for _, _, _, d, lo, hi in rows)
+
+
+def test_trimmed_words_top():
+    a = np.r_[np.arange(10.0), 1000.0]
+    assert tp.trimmed_mean(a, 0.1) < np.mean(a)
+    ta, tb, d, lo, hi = tp.paired_trimmed(np.arange(20.0) + 3, np.arange(20.0), n_boot=100)
+    assert np.isclose(d, 3.0)
+    assert tp.words_in("Deliberate VDE, beam trip", tp.EXPERIMENT_WORDS) == ["deliberate", "vde"]
+    assert tp.words_in(None, tp.EXPERIMENT_WORDS) == []
+    cluster = np.array([0, 0, 1, 2])
+    case_row = np.array([1.0, -5.0, 2.0, np.nan])
+    assert tp.top_triplets(np.array([3.0, 2.0, np.nan]), case_row, cluster, n_top=2) == [1, 2]
