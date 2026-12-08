@@ -23,6 +23,7 @@ Writes RESULTS_DIR/twin_divergence/posthoc.txt.
 import argparse
 import os
 import sys
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -676,6 +677,142 @@ def tail_checks(leads=(10, 50, 100, 160, 200)):
         notify.send(f"Twin divergence, post hoc 6 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
 
 
+def map_extremes(collected, cluster, n_signals, mask=None):
+    """Main-lead map for case and placebo: {arm: (own critical |T|, largest |T|, (signal index, lead index), global p)}
+    with the global p the share of sign-flip draws whose maximum |T| is at least the observed maximum (same draws as
+    the map: N_FLIPS, SEED)."""
+    case, ctrl = tv.cells(collected, tv.MAIN_LEADS, n_signals)
+    if mask is not None:
+        case = np.where(mask[("main", "case")], case, np.nan)
+        ctrl = np.where(mask[("main", "placebo")], ctrl, np.nan)
+    out = {}
+    for arm, diff in (("case", case), ("placebo", ctrl)):
+        dc = tv.cluster_values(diff, cluster)
+        t = np.abs(tv.tstat(dc))
+        null = tv.max_t_null(dc, tv.N_FLIPS, tv.SEED)
+        top = float(np.nanmax(t))
+        cell = np.unravel_index(int(np.nanargmax(t)), t.shape)
+        out[arm] = (float(np.quantile(null, 1 - tv.ALPHA)), top, cell, float((null >= top).mean()))
+    return out
+
+
+def stratum_contrast(track_c, track_p, beam_c, beam_p, n_strata=3, n_boot=N_BOOT, seed=42):
+    """Case against placebo tracking error within strata of the beam-power difference (strata from the pooled
+    quantiles of both arms). [(stratum label, n case, n placebo, case median, placebo median, median difference with
+    2.5-97.5%, mean difference with 2.5-97.5%)]; the bootstrap resamples clusters, the same for both arms."""
+    beam_all = np.r_[beam_c[np.isfinite(beam_c)], beam_p[np.isfinite(beam_p)]]
+    edges = np.quantile(beam_all, np.linspace(0, 1, n_strata + 1))
+    edges[0], edges[-1] = -np.inf, np.inf
+    rng = np.random.default_rng(seed)
+    takes = [rng.integers(0, len(track_c), len(track_c)) for _ in range(n_boot)]
+    rows = []
+    for k in range(n_strata):
+        lo_e, hi_e = edges[k], edges[k + 1]
+
+        def pick(track, beam):
+            sel = np.isfinite(track) & np.isfinite(beam) & (beam >= lo_e) & (beam < hi_e)
+            return np.where(sel, track, np.nan)
+
+        a, b = pick(track_c, beam_c), pick(track_p, beam_p)
+        with np.errstate(invalid="ignore"), warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            dmed = [np.nanmedian(a[t]) - np.nanmedian(b[t]) for t in takes]
+            dmean = [np.nanmean(a[t]) - np.nanmean(b[t]) for t in takes]
+        label = f"{'-inf' if k == 0 else f'{lo_e:+.3g}'} to {'+inf' if k == n_strata - 1 else f'{hi_e:+.3g}'} W"
+        rows.append((label, int(np.isfinite(a).sum()), int(np.isfinite(b).sum()), float(np.nanmedian(a)),
+                     float(np.nanmedian(b)), float(np.nanmedian(a) - np.nanmedian(b)),
+                     *np.nanpercentile(dmed, [2.5, 97.5]), float(np.nanmean(a) - np.nanmean(b)),
+                     *np.nanpercentile(dmean, [2.5, 97.5])))
+    return rows
+
+
+def closeness_checks(strata_leads=(100, 160)):
+    """POST HOC 7 (after the outside review of post hoc 6 and Figure 1; changes no class; exploratory):
+    (a) for the primary, cell-matched, gap-matched and beam-matched maps, case and placebo: own critical |T|, the
+        largest |T| and its cell, and the global p (share of sign-flip draws with maximum |T| at least that large);
+    (b) the exact sign test at every cell of the plasma-current run (10-160 ms), as the skew rule would have applied
+        had the label used the case skewness: pass only if it agrees at every cell;
+    (c) case against placebo tracking error within tertiles of the beam-power difference at the lead;
+    (d) shot gaps (L - K1, K1 - K2) of triplets in clusters whose programmed-current difference is exactly zero at
+        160 ms (strict), against the rest."""
+    from scripts import saddle_correction as sc, twin_matching as tm, twin_robustness as tr, v3_runs
+    from src import extras
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    names = list(td.SIGNALS)
+    i_ip, i_ref, i_nbi = (names.index(n) for n in ("ip_abs", "ref", "pnbi"))
+    collected, kept, _, t_loss = tv.mast_inputs()
+    cluster = tv.clusters(kept)
+    windows, _ = sc.load_tables()
+    members = set(kept["shot_id"]) | set(kept["k1"]) | set(kept["k2"])
+    windows = windows[windows["shot_id"].isin(members)]
+    load = lambda shot: extras.load_extras(int(shot), allow_download=False)  # noqa: E731
+    lines = ["Twin divergence, POST HOC 7: how close each map came to firing, the sign test on the plasma-current run, "
+             "tracking error within beam strata, and gaps of the programme-zero set.", "",
+             "(a) Per map: own critical |T|; largest |T| (signal, lead); global p = share of sign-flip draws with max |T| "
+             "at least that large:"]
+    maps = {"primary": (collected, cluster, None)}
+    a = (kept["shot_id"] - kept["k1"]).to_numpy()
+    b = (kept["k1"] - kept["k2"]).to_numpy()
+    ig = np.where((a <= 2 * b) & (b <= 2 * a))[0]
+    maps["gap-matched"] = ([collected[i] for i in ig], tv.clusters(kept.iloc[ig]), None)
+    by_ref = td.by_shot(windows[["shot_id", "t_end", "ref_mean"]], signals=["ref"])
+    mism = [tm.ref_mismatch(by_ref, row, float(t_loss[row.shot_id]), v3_runs.flat_top_start(load(row.shot_id)))
+            for row, *_ in collected]
+    case_m, ctrl_m = tm.per_lead(mism, tv.MAIN_LEADS)
+    m = tm.mask_for(case_m, ctrl_m, len(names))
+    maps["cell-matched"] = (collected, cluster, {("main", "case"): m, ("main", "placebo"): m})
+    by_nbi = td.by_shot(windows[["shot_id", "t_end", "pnbi_mean"]], signals=["pnbi"])
+    nbi = [tm.ref_mismatch(by_nbi, row, float(t_loss[row.shot_id]), v3_runs.flat_top_start(load(row.shot_id)))
+           for row, *_ in collected]
+    ib = tr.beam_matched(nbi)
+    maps["beam-matched"] = ([collected[i] for i in ib], tv.clusters(kept.iloc[ib]), None)
+    for label, (col, cl, mask) in maps.items():
+        ext = map_extremes(col, cl, len(names), mask)
+        for arm, (crit, top, (i, k), p) in ext.items():
+            lines.append(f"  {label:<13} {arm:<8} critical {crit:.2f}; largest |T| {top:.2f} ({names[i]}, "
+                         f"{tv.MAIN_LEADS[k]} ms); global p {p:.3f}")
+    dc_c = tv.cluster_values(tv.cells(collected, tv.MAIN_LEADS, len(names))[0], cluster)
+    dc_p = tv.cluster_values(tv.cells(collected, tv.MAIN_LEADS, len(names))[1], cluster)
+    lines += ["", "(b) Exact sign test at each cell of the plasma-current run (case; two-sided 5%, direction L above K1):"]
+    agree = []
+    for h in range(10, 161, 10):
+        k = tv.MAIN_LEADS.index(h)
+        ok = tv.sign_agrees(dc_c[i_ip, k], 1)
+        sh, lo, hi, p, n = sign_share(dc_c[i_ip, k])
+        agree.append(ok)
+        lines.append(f"  {h:>3} ms share {sh:.3f} ({lo:.3f} to {hi:.3f}); p {p:.2g}; {n:,} clusters -> "
+                     f"{'agrees' if ok else 'does not agree'}")
+    lines.append(f"  run 10-160 ms: {'PASS (agrees at every cell)' if all(agree) else 'FAIL'}")
+    lines += ["", "(c) Tracking error (A), case against placebo, within tertiles of the beam-power difference at the "
+              "lead (pooled tertiles; cluster bootstrap):"]
+    for h in strata_leads:
+        k = tv.MAIN_LEADS.index(h)
+        lines.append(f"  {h} ms:")
+        rows = stratum_contrast(dc_c[i_ip, k] - dc_c[i_ref, k], dc_p[i_ip, k] - dc_p[i_ref, k],
+                                dc_c[i_nbi, k], dc_p[i_nbi, k])
+        for lab, nc, npl, mc, mp, dmed, mlo, mhi, dmean, alo, ahi in rows:
+            lines.append(f"    beam difference {lab}: case median {mc:+.0f} ({nc:,}), placebo {mp:+.0f} ({npl:,}); "
+                         f"median difference {dmed:+.0f} ({mlo:+.0f} to {mhi:+.0f}); mean difference {dmean:+.0f} "
+                         f"({alo:+.0f} to {ahi:+.0f})")
+    k = tv.MAIN_LEADS.index(160)
+    case_t = tv.cells(collected, tv.MAIN_LEADS, len(names))[0]
+    _, zero = strict_zero(case_t[i_ref, k], cluster, int(cluster.max()) + 1)
+    in_zero = zero[cluster] & np.isfinite(case_t[i_ref, k])
+    has = np.isfinite(case_t[i_ref, k])
+    lines += ["", "(d) Shot gaps at 160 ms (triplets with a value), programme-zero clusters (strict) against the rest; "
+              "quartiles 25/50/75%:"]
+    for label, sel in (("programme-zero", in_zero), ("the rest", has & ~in_zero)):
+        qa, qb = np.percentile(a[sel], [25, 50, 75]), np.percentile(b[sel], [25, 50, 75])
+        lines.append(f"  {label:<15} L-K1 {qa[1]:.0f} ({qa[0]:.0f}-{qa[2]:.0f}); K1-K2 {qb[1]:.0f} ({qb[0]:.0f}-"
+                     f"{qb[2]:.0f}); L-K1 of 1 shot {np.mean(a[sel] == 1):.0%}; {int(sel.sum()):,} triplets")
+    out = "\n".join(lines)
+    with open(os.path.join(folder, "posthoc7.txt"), "w") as f:
+        f.write(out + "\n")
+    print(out)
+    for i in range(0, len(out), 3400):
+        notify.send(f"Twin divergence, post hoc 7 ({i // 3400 + 1})\n\n" + out[i:i + 3400])
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--synthetic", action="store_true")
@@ -685,6 +822,7 @@ if __name__ == "__main__":
     ap.add_argument("--beam-placebo", action="store_true")
     ap.add_argument("--zero-programme", action="store_true")
     ap.add_argument("--tail", action="store_true")
+    ap.add_argument("--closeness", action="store_true")
     args = ap.parse_args()
     if args.synthetic:
         print("\n".join(synthetic_check()))
@@ -700,5 +838,7 @@ if __name__ == "__main__":
         zero_programme()
     elif args.tail:
         tail_checks()
+    elif args.closeness:
+        closeness_checks()
     else:
         main()

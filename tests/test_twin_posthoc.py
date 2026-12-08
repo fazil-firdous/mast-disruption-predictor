@@ -86,3 +86,25 @@ def test_sign_share_and_within_rank_corr():
     g = np.r_[np.zeros(10), np.ones(10)]
     rho, n = tp.within_rank_corr(x, x[::-1].copy() * 0 + np.r_[np.arange(10.0), np.arange(10.0)], g)
     assert n == 20 and np.isclose(rho, 1.0)
+
+
+def test_map_extremes_and_stratum_contrast():
+    import collections
+    R = collections.namedtuple("R", "shot_id k1 k2")
+    rng = np.random.default_rng(1)
+    ns = len(tp.td.SIGNALS)
+    col = [(R(3 * j, 3 * j + 1, 3 * j + 2), np.arange(10, 310, 5.0), rng.normal(0, 1, (60, ns)),
+            rng.normal(0, 1, (60, ns))) for j in range(60)]
+    kept = pd.DataFrame([r._asdict() for r, *_ in col])
+    old = tp.tv.N_FLIPS
+    tp.tv.N_FLIPS = 200
+    try:
+        ext = tp.map_extremes(col, tp.tv.clusters(kept), ns)
+    finally:
+        tp.tv.N_FLIPS = old
+    for crit, top, cell, p in ext.values():
+        assert top > 0 and 0 <= p <= 1 and len(cell) == 2
+    track_c, track_p = np.r_[np.ones(30), np.full(30, 5.0)], np.zeros(60)
+    beam = np.r_[np.zeros(30), np.ones(30)]
+    rows = tp.stratum_contrast(track_c, track_p, beam, beam, n_strata=2, n_boot=100)
+    assert len(rows) == 2 and rows[0][5] == 1.0 and rows[1][5] == 5.0

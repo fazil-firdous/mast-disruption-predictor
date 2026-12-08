@@ -21,6 +21,13 @@ from src import config, notify
 BLUE, RED, MID, NA, INK, MUTED = "#257de0", "#ec4647", "#efefef", "#d9d9d9", "#1f1f1f", "#6b6b6b"
 SECONDARIES = (("C", "cell-matched"), ("G", "gap-matched"), ("B", "beam-matched"))
 LIMIT = 2.0  # colour scale: T / critical |T| clipped to +-2
+DISPLAY = {  # row labels with units, for readers who do not know the code names
+    "ip_abs": "plasma current (A)", "prad": "radiated power (W)", "neutrons": "neutron rate (1/s)",
+    "pnbi": "beam power (W)", "lm": "locked mode, n=1 (T)", "mirnov": "Mirnov RMS (T)",
+    "sol": "solenoid current (A)", "mir_lf": "Mirnov 1-5 kHz (T)", "mir_tm": "Mirnov 5-20 kHz (T)",
+    "mir_mf": "Mirnov 20-50 kHz (T)", "mir_hf": "Mirnov 50-250 kHz (T)", "ne": "line density (1/m3)",
+    "fgw": "Greenwald fraction", "q95": "q95", "li": "internal inductance l_i", "betan": "normalised beta",
+    "kappa": "elongation", "zmag": "axis height (m)", "ref": "programmed current (A)"}
 
 
 def critical_values(text):
@@ -74,7 +81,7 @@ def draw(folder):
     cmap.set_bad(NA)
     plt.rcParams.update({"font.size": 12})
     fig, axes = plt.subplots(2, 1, figsize=(11, 15), gridspec_kw={"hspace": 0.28})
-    fig.subplots_adjust(left=0.13, right=0.80)
+    fig.subplots_adjust(left=0.24, right=0.80)
     n, m = len(names), len(leads)
     titles = ("(a) case: lost L minus kept K1", "(b) placebo: kept K1 minus kept K2")
     for ax, arm, title in zip(axes, ("case", "placebo"), titles):
@@ -87,7 +94,7 @@ def draw(folder):
                                    ls="-" if inside else (0, (2, 1.5))))
         ticks = [k for k, h in enumerate(leads[order]) if h % 50 == 0 or h == 10]
         ax.set_xticks(ticks, [str(leads[order][k]) for k in ticks])
-        ax.set_yticks(range(n), names)
+        ax.set_yticks(range(n), [DISPLAY.get(x, x) for x in names])
         ax.set_xlabel("lead before the loss (ms)")
         ax.set_title(f"{title}   (own critical |T| {crit[arm]:.2f})", loc="left", fontsize=13, color=INK)
         ax.tick_params(colors=MUTED, labelcolor=INK, labelsize=12)
@@ -95,8 +102,8 @@ def draw(folder):
             s.set_visible(False)
         for i, name in enumerate(names):  # low-power mark, dark hatch so that it survives greyscale print
             if name in dep.index and isinstance(dep.at[name, "power_note"], str) and dep.at[name, "power_note"]:
-                ax.add_patch(Rectangle((-2.4, i - 0.38), 0.9, 0.76, fill=False, hatch="////", ec=INK, lw=0.8))
-        ax.set_xlim(-2.7, m - 0.5)
+                ax.add_patch(Rectangle((-2.9, i - 0.42), 1.5, 0.84, fill=False, hatch="xxx", ec=INK, lw=1.0))
+        ax.set_xlim(-3.2, m - 0.5)
     ax = axes[0]
     col = {h: k for k, h in enumerate(leads[order])}
     for i, name in enumerate(names):
@@ -133,17 +140,21 @@ CAPTION = (
     "signals; columns: lead before the loss, 300 ms on the left to 10 ms on the right. (a) Case, lost discharge L "
     "minus its nearest earlier kept repeat K1; (b) placebo, K1 minus the next earlier kept repeat K2, at the same "
     "times. Colour: T divided by the panel's own critical value (3.30 for the case, 3.21 for the placebo; each from "
-    "its own max-T over 19 signals x 30 leads, 2,000 whole-cluster sign flips), clipped at +-2; red means the later "
-    "shot is higher (L above K1 in a, K1 above K2 in b). Outlined cells are significant at the family-wise 5% level. "
+    "its own max-T over the 540 evaluable cells, 18 signals x 30 leads, 2,000 whole-cluster sign flips), clipped at "
+    "+-2; red means the later shot is higher (L above K1 in a, K1 above K2 in b). Only outlined cells are significant "
+    "at the family-wise 5% level; shading inside the band -1 to +1 is below the panel's critical value and is not "
+    "significance, and because each panel is scaled by its own critical value, equal colours in (a) and (b) are equal "
+    "fractions of different critical values. "
     "Solid outline: inside an anchored run, the consecutive significant leads of one sign starting at 10 ms; no gap "
     "is allowed. Dashed outline: significant outside an anchored run; not a departure under the protocol and not "
     "interpreted (this class was added after the map was seen). Filled circle: first detectable departure, the "
     "longest lead of the anchored run, an approximate lower bound on the lead of the onset; bar: 95% cluster-"
     "bootstrap range. Squares right of panel (a): support from the cell-matched (C), gap-matched (G) and beam-matched "
     "(B) secondary maps; filled = supports (rejects at the primary lead with the same sign), open = does not support, "
-    "x = not evaluable; the resulting class is given in Table 1. Hatched mark left of a row: low power (placebo "
-    "skewness above 1), absence of a departure is uninformative. Grey row: programmed plasma current (ref), the "
-    "matching variable, not evaluable (zero scale at every lead).")
+    "x = not evaluable; the resulting class is given in Table 1. Cross-hatched box left of a row, in both panels: low "
+    "power (placebo skewness above 1; 11 signals), where absence of a departure is uninformative. Grey cells: not "
+    "evaluable; the whole grey row is the programmed plasma current, the matching variable, whose difference is "
+    "exactly zero in most clusters (zero scale at every lead). Signal definitions and units: Table S1.")
 
 
 def main():

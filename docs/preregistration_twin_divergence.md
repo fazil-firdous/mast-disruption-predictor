@@ -404,4 +404,17 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   reproduction chain, to be confirmed from its stamp) is in scripts/twin_divergence.py only (45 lines added, 14
   removed): the unmatched-input label read from the balance table, the far-check wording and the fuller stamp; the
   functions that compute cells, cluster values, T, the max-T null, the departure and its bootstrap are unchanged.
+- **Seventh post-hoc item** (`--closeness`, after the outside review of post hoc 6 and Figure 1): for every map
+  (primary, cell-, gap- and beam-matched), case and placebo, the largest |T|, its cell and the global p (share of
+  sign-flip draws with a maximum at least as large); the exact sign test at every cell of the plasma-current run, as
+  the skew rule would have applied had the label used the case; case against placebo tracking error within tertiles
+  of the beam-power difference; shot gaps of the programme-zero set.
+- **Evidence for the order of reading.** File times on the server: synthetic.txt 13:42:06, departures.csv and the T
+  tables 13:49:23, mast.txt 14:18:34 UTC (7 Dec). At 76377fc the map run sends its output to the notification
+  channel only after writing mast.txt, so no map output could be read before 14:18:34; amendment 11 (14:00) and its
+  bug fix (14:08) precede it. robustness.txt was written at 15:18:38; main had no merge between d08306c (14:50) and
+  the next on 8 Dec, so the robustness and reproduction chain ran on d08306c. No class changed between 76377fc and
+  d08306c (beam power has no departure, so the label rule had nothing to act on).
+- **Figure 1, revised after the outside review:** row labels with units, a larger low-power mark in both panels, and
+  a caption that defines every mark and says that shading below the critical value is not significance.
 - **Figure 1** (`scripts/twin_figure.py`) draws the saved tables only; it computes no statistic.
