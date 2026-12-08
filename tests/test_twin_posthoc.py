@@ -108,3 +108,13 @@ def test_map_extremes_and_stratum_contrast():
     beam = np.r_[np.zeros(30), np.ones(30)]
     rows = tp.stratum_contrast(track_c, track_p, beam, beam, n_strata=2, n_boot=100)
     assert len(rows) == 2 and rows[0][5] == 1.0 and rows[1][5] == 5.0
+
+
+def test_kelly_beam_state_shift():
+    x = np.r_[np.zeros(80), np.full(20, 10.0)]
+    assert tp.kelly(np.arange(101.0)) == 0.0 and tp.kelly(x) > 0
+    assert tp.beam_state(2e6, 0.0) == "later on, earlier off" and tp.beam_state(0, 0) == "both off"
+    assert tp.beam_state(np.nan, 1e6) == "missing" and tp.beam_state(1e6, 1e6) == "both on"
+    a = np.arange(100.0) + 5
+    rows = tp.shift_function(a, np.arange(100.0), qs=(10, 50, 90), n_boot=100)
+    assert all(np.isclose(d, 5.0) and lo <= d <= hi for _, _, _, d, lo, hi in rows)

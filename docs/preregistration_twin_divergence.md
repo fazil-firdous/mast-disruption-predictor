@@ -417,4 +417,10 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   d08306c (beam power has no departure, so the label rule had nothing to act on).
 - **Figure 1, revised after the outside review:** row labels with units, a larger low-power mark in both panels, and
   a caption that defines every mark and says that shading below the critical value is not significance.
+- **Eighth post-hoc item** (`--referee`, after the outside review of post hoc 6; questions a referee is likely to
+  ask): the shift function of the plasma-current cluster difference (case minus placebo quantiles, paired cluster
+  bootstrap) and Kelly skewness per arm; the solenoid-current difference at the flat-top start and in its rate of
+  change at 160 ms, with the kept shot's own level and slope; beam on/off states at 160 ms with the plasma-current
+  difference per state; the lost and kept shots' own plasma-current change from 30 to 10 ms; the largest clusters
+  with shot numbers and the lost shot's post-shot comment, to be read by eye. Descriptive; no class changes.
 - **Figure 1** (`scripts/twin_figure.py`) draws the saved tables only; it computes no statistic.
