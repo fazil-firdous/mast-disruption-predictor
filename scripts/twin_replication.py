@@ -11,6 +11,7 @@ Run once; every outcome is reported.
     python scripts/twin_replication.py --counts   # amendment 1: counts and power only, before the run
     python scripts/twin_replication.py            # the run: writes RESULTS_DIR/twin_divergence/replication.txt
     python scripts/twin_replication.py --posthoc  # POST HOC, after the run was read: replication_posthoc.txt
+    python scripts/twin_replication.py --campaign-mix  # counts only: campaign mix of pairs and map triplets
 """
 import os
 import sys
@@ -451,6 +452,30 @@ def posthoc(rows, used, triplets, main_shots):
     return lines
 
 
+def campaign_mix():
+    """Counts only (outside review of v12; no difference computed): the campaign mix of the replication pairs with a
+    window at LEAD, next to the map's triplets with a window at LEAD (campaign of the lost shot)."""
+    triplets, pairs, by, t_loss, start = load_pairs()
+    labels = pd.read_csv(td.LABELS_CSV)
+    camp = labels.set_index("shot_id")["campaign"].to_dict() if "campaign" in labels else {}
+    rep = [camp.get(int(r.shot_id), "Unknown") for r in pairs.itertuples() if has_lead(by, r, t_loss, start) is not None]
+    collected, _, _, _ = tv.mast_inputs()
+    main = [camp.get(int(row.shot_id), "Unknown") for row, lead, *_ in collected
+            if at_lead(np.asarray(lead, dtype=float), LEAD) is not None]
+    rep_c, main_c = pd.Series(rep).fillna("Unknown").value_counts(), pd.Series(main).fillna("Unknown").value_counts()
+    names = sorted(set(rep_c.index) | set(main_c.index), key=str)
+    lines = [f"Twin divergence, CAMPAIGN MIX at {LEAD} ms (counts only; no difference computed): replication pairs "
+             f"{len(rep):,}, map triplets {len(main):,}."]
+    for n in names:
+        a, b = int(rep_c.get(n, 0)), int(main_c.get(n, 0))
+        lines.append(f"  {n}: replication {a:,} ({a / max(len(rep), 1):.1%}), map {b:,} ({b / max(len(main), 1):.1%})")
+    out = "\n".join(lines)
+    with open(os.path.join(config.RESULTS_DIR, "twin_divergence", "campaign_mix.txt"), "w") as f:
+        f.write(out + "\n")
+    print(out)
+    notify.send(out)
+
+
 def main(post=False):
     stamp = tv.run_stamp()
     triplets, pairs, by, t_loss, start = load_pairs()
@@ -494,5 +519,7 @@ def main(post=False):
 if __name__ == "__main__":
     if "--counts" in sys.argv:
         counts()
+    elif "--campaign-mix" in sys.argv:
+        campaign_mix()
     else:
         main(post="--posthoc" in sys.argv)

@@ -502,4 +502,7 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   unknown campaign; same paired case-minus-placebo contrast and paired cluster bootstrap. Result: all campaigns +867 A
   (+242 to +1,506; the check), without M7 +552 A (-233 to +1,506) -> not resolved without M7. The map's analyses end
   here.
+- **Campaign mix of the replication** (after the outside review of v12; counts only, no difference computed;
+  `twin_replication.py --campaign-mix`): the campaigns of the replication pairs with a window at 160 ms next to the
+  map's triplets with a window at 160 ms, to set beside the placebo's campaign spread when H1 is read against zero.
 
