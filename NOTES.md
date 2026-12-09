@@ -2957,3 +2957,9 @@ met, no sensitivity map.
 - **Without M7** (519 of 762 clusters, 24 of unknown campaign included): +552 A (-233 to +1,506) against +867 A
   (+242 to +1,506) with all campaigns (the check reproduces the map's value) -> not resolved without M7, by the rule
   fixed before the run. The 160 ms contrast is neither shown to be carried by M7 nor resolved without it.
+
+### Replication campaign mix (counts only; 9 Dec)
+At 160 ms the 437 replication pairs are M5 14.9%, M6 23.6%, M7 28.4%, M8 17.4%, M9 13.3%, unknown 2.5%; the map's
+2,263 triplets 16.2%, 21.3%, 33.5%, 16.0%, 9.9%, 3.0%. Similar mix, slightly more M9 and less M7. The map placebo's
+campaign medians at 160 ms weighted by the replication's mix give about +2 A (map's mix +53 A; a crude sum, not an
+estimate), far below the replication's +1,404 A.
