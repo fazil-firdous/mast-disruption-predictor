@@ -508,4 +508,7 @@ at commit 76377fc (amendment 9 code), so the check is informative.
 - **Correction (9 Dec):** an earlier statement to the outside reviewer, that posthoc8.txt kept only the flag summary of
   its item (e), was wrong: the file holds all 40 rows with the comment starts (SHA-256 fe64e923fae90e94...). Table S7a
   is pasted from that file without a rebuild.
+  Checked on 9 Dec: posthoc8.txt is 12,483 bytes with file time 12:15:17 UTC on 8 Dec, unchanged, so the 40 rows are
+  the original output, not a rebuild. The earlier belief was found to be wrong on 9 Dec, when the code and the file
+  were read.
 
