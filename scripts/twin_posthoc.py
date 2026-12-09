@@ -1426,6 +1426,60 @@ def shift_figure(leads=(10, 50, 100, 160, 200)):
     notify.send_file(path + "_common.png", "Twin divergence, Figure S1 (common scale)")
 
 
+def draw_shift_final(frame, path):
+    """Submission version of Figure S1, drawn only from the saved shift_function.csv (no recomputation): one panel
+    per lead, each on its own scale, no title inside the figure (the caption is in the paper). Quantile, case minus
+    placebo (kA) and its pointwise 95% interval; the 5th and 95th percentiles in a lighter colour."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    leads = sorted(frame["lead_ms"].unique())[::-1]  # time runs towards the loss, as in Figure 1
+    fig, axes = plt.subplots(1, len(leads), figsize=(2.5 * len(leads), 3.0))
+    axes = np.atleast_1d(axes)
+    for k, (ax, h) in enumerate(zip(axes, leads)):
+        r = frame[frame["lead_ms"] == h].sort_values("quantile")
+        q = r["quantile"].to_numpy(dtype=float)
+        d, lo, hi = (r[c].to_numpy(dtype=float) / 1e3 for c in ("difference", "lo", "hi"))
+        x = np.arange(len(q))
+        ax.axhline(0, color="#888888", lw=0.8, zorder=1)
+        outer = np.isin(q, (5, 95))
+        for sel, colour in ((~outer, "#2a5d8f"), (outer, "#a9bfd6")):
+            ax.vlines(x[sel], lo[sel], hi[sel], color=colour, lw=2, zorder=2)
+            ax.plot(x[sel], d[sel], "o", ms=5, color=colour, mec="white", mew=1, zorder=3)
+        ax.set_title(f"({chr(97 + k)}) {int(h)} ms before the loss", fontsize=10, loc="left")
+        ax.set_xticks(x)
+        ax.set_xticklabels([f"{int(v)}" for v in q], fontsize=9)
+        ax.set_xlabel("quantile (%)", fontsize=9)
+        ax.tick_params(labelsize=9)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+    axes[0].set_ylabel("case minus placebo (kA)", fontsize=10)
+    fig.tight_layout()
+    for ext, dpi in (("png", 600), ("pdf", None)):
+        fig.savefig(f"{path}.{ext}", dpi=dpi, bbox_inches="tight")
+    plt.close(fig)
+
+
+def figure_s1_final():
+    """Figure S1 for submission: redrawn from the saved shift_function.csv (written by --shift-figure); prints the
+    table it draws so that it can be checked against Table S4d, and sends the figure."""
+    folder = os.path.join(config.RESULTS_DIR, "twin_divergence")
+    src = os.path.join(folder, "shift_function.csv")
+    frame = pd.read_csv(src)
+    path = os.path.join(folder, "figure_s1_final")
+    draw_shift_final(frame, path)
+    lines = [f"Figure S1 (final drawing) from {src}, modified "
+             f"{pd.Timestamp(os.path.getmtime(src), unit='s'):%Y-%m-%d %H:%M:%S} UTC; values in A:"]
+    for h, g in frame.groupby("lead_ms"):
+        lines.append(f"  {int(h)} ms: " + "; ".join(f"q{int(r.quantile)} {r.difference:+.0f} ({r.lo:+.0f} to {r.hi:+.0f})"
+                                                   for r in g.sort_values("quantile").itertuples()))
+    out = "\n".join(lines)
+    print(out)
+    print("written", path + ".png / .pdf")
+    notify.send(out[:3500])
+    notify.send_file(path + ".png", "Twin divergence, Figure S1 (final drawing)")
+
+
 KEPT_SHARE = 0.8  # data-quality rule, fixed before use: a kept shot below 80% of its own programme at the lead is out
 FOUR = STATES[:4]
 
@@ -1868,6 +1922,7 @@ if __name__ == "__main__":
     ap.add_argument("--summary-flags", action="store_true")
     ap.add_argument("--kelly-beam", action="store_true")
     ap.add_argument("--shift-figure", action="store_true")
+    ap.add_argument("--figure-s1-final", action="store_true")
     ap.add_argument("--final-checks", action="store_true")
     ap.add_argument("--last-diagnostics", action="store_true")
     ap.add_argument("--ramp-share", action="store_true")
@@ -1897,6 +1952,8 @@ if __name__ == "__main__":
         kelly_beam_levels()
     elif args.shift_figure:
         shift_figure()
+    elif args.figure_s1_final:
+        figure_s1_final()
     elif args.final_checks:
         final_checks()
     elif args.ramp_share:

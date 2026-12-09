@@ -175,3 +175,12 @@ def test_programme_gap():
     from scripts.twin_posthoc import programme_gap
     assert abs(programme_gap(593e3, -500e3) - 93 / 593) < 1e-9
     assert np.isnan(programme_gap(np.nan, 1.0)) and np.isnan(programme_gap(0.0, 0.0))
+
+
+def test_draw_shift_final_writes_files(tmp_path):
+    import pandas as pd
+    rows = [(h, q, 0.0, 0.0, 100.0 * q, 50.0 * q, 150.0 * q) for h in (10, 160) for q in (5, 25, 50, 75, 95)]
+    frame = pd.DataFrame(rows, columns=["lead_ms", "quantile", "case", "placebo", "difference", "lo", "hi"])
+    path = str(tmp_path / "s1")
+    tp.draw_shift_final(frame, path)
+    assert (tmp_path / "s1.png").exists() and (tmp_path / "s1.pdf").exists()
