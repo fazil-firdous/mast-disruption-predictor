@@ -510,5 +510,6 @@ at commit 76377fc (amendment 9 code), so the check is informative.
   is pasted from that file without a rebuild.
   Checked on 9 Dec: posthoc8.txt is 12,483 bytes with file time 12:15:17 UTC on 8 Dec, unchanged, so the 40 rows are
   the original output, not a rebuild. The earlier belief was found to be wrong on 9 Dec, when the code and the file
-  were read.
+  were read. The minute of that reading was not recorded; it came before commit 8f5a0da (06:29:58 UTC, 9 Dec), which
+  first logged the correction.
 
