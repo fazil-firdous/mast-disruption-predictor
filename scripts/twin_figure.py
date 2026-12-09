@@ -148,11 +148,12 @@ CAPTION = (
     "Solid outline: inside an anchored run, the consecutive significant leads of one sign starting at 10 ms; no gap "
     "is allowed. Dashed outline: significant outside an anchored run; not a departure under the protocol and not "
     "interpreted (this class was added after the map was seen). Filled circle: first detectable departure, the "
-    "longest lead of the anchored run, an approximate lower bound on the lead of the onset; bar: 95% cluster-"
+    "longest lead of the anchored run (an approximate lower bound on the onset only on the tested synthetic data, "
+    "4.6); bar: 95% cluster-"
     "bootstrap range. Squares right of panel (a): support from the cell-matched (C), gap-matched (G) and beam-matched "
     "(B) secondary maps; filled = supports (rejects at the primary lead with the same sign), open = does not support, "
-    "x = not evaluable; the resulting class is given in Table 1. Cross-hatched box left of a row, in both panels: low "
-    "power (placebo skewness above 1; 11 signals), where absence of a departure is uninformative. Grey cells: not "
+    "x = not evaluable; the resulting class is given in the table of 4.4. Cross-hatched box left of a row, in both panels: low "
+    "power (absolute placebo skewness above 1, as in 3.5; 11 signals), where absence of a departure is uninformative. Grey cells: not "
     "evaluable; the whole grey row is the programmed plasma current, the matching variable, whose difference is "
     "exactly zero in most clusters (zero scale at every lead). Signal definitions and units: Table S1.")
 
