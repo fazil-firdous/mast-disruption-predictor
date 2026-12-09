@@ -505,4 +505,7 @@ at commit 76377fc (amendment 9 code), so the check is informative.
 - **Campaign mix of the replication** (after the outside review of v12; counts only, no difference computed;
   `twin_replication.py --campaign-mix`): the campaigns of the replication pairs with a window at 160 ms next to the
   map's triplets with a window at 160 ms, to set beside the placebo's campaign spread when H1 is read against zero.
+- **Correction (9 Dec):** an earlier statement to the outside reviewer, that posthoc8.txt kept only the flag summary of
+  its item (e), was wrong: the file holds all 40 rows with the comment starts (SHA-256 fe64e923fae90e94...). Table S7a
+  is pasted from that file without a rebuild.
 
