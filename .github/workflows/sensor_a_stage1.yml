@@ -1,0 +1,89 @@
+# Sensor A, Stage 1 synthetic cells (preregistration/sensor_a/FREEZE_SHEET_A.md 0.11-0.14). Synthetic data only: no
+# MAST data is read. Each job runs one chunk of reps of one cell on 4 processes; the collect job merges the per-rep
+# files into preregistration/sensor_a/runs/stage1/ and commits them, so a re-run computes only missing reps
+# (checkpoint/resume, 0.18). Started by a push that changes preregistration/sensor_a/runs/stage1.launch.
+name: sensor_a_stage1
+
+on:
+  push:
+    branches: [ccr-eb3694ad-3zv7e7]
+    paths: [preregistration/sensor_a/runs/stage1.launch]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sensor-a-stage1
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      any: ${{ steps.plan.outputs.any }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: python3 preregistration/sensor_a/code/plan_chunks.py >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: plan
+    if: needs.plan.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy==2.5.3 scipy==1.18.1 pandas==3.0.5
+      - name: run chunk
+        run: |
+          nproc
+          python preregistration/sensor_a/code/stage1.py --cell "${{ matrix.cell }}" --reps "${{ matrix.reps }}" \
+            --out out --procs "$(nproc)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s1-${{ matrix.cell }}-${{ matrix.tag }}
+          path: out
+          retention-days: 7
+          if-no-files-found: ignore
+
+  collect:
+    needs: [plan, run]
+    if: always() && needs.plan.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy==2.5.3 scipy==1.18.1 pandas==3.0.5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: s1-*
+          path: artifacts
+      - name: merge, aggregate, commit
+        run: |
+          python preregistration/sensor_a/code/merge_chunks.py artifacts preregistration/sensor_a/runs/stage1
+          python preregistration/sensor_a/code/aggregate_stage1.py preregistration/sensor_a/runs/stage1 \
+            > preregistration/sensor_a/runs/stage1_tables.md
+          git config user.name "Fazil Firdous"
+          git config user.email "336683244+fazil-firdous@users.noreply.github.com"
+          git add preregistration/sensor_a/runs
+          git commit -m "Sensor A Stage 1: synthetic reps from run ${{ github.run_id }}" || exit 0
+          for i in 1 2 3 4; do git pull --rebase && git push && break; sleep $((i * 10)); done

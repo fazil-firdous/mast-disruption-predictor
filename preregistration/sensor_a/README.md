@@ -12,3 +12,12 @@ this folder and never edit the sheet:
 - Then one run of the committed confirmatory code.
 
 The sheet's SHA-256 at H0 is the reference for every later record.
+
+## Folder contents
+
+- `inputs/e1_graph.csv`: the E1 triplet graph (metadata only), exported with `tools/export_graph.py`.
+- `code/`: the frozen pipeline (`core.py`), the synthetic generators (`sim.py`), the Stage 1 runner (`stage1.py`) and
+  gate aggregator (`aggregate_stage1.py`), and the helpers for the GitHub Actions runs.
+- `IMPLEMENTATION_NOTES.md`: how the code reads details the sheet leaves open.
+- `runs/`: per-rep results of the synthetic runs and the gate tables (written by the workflow
+  `.github/workflows/sensor_a_stage1.yml`).
