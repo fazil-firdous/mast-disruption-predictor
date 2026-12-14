@@ -54,3 +54,23 @@ shot's valid channels (≥ 3). It is 0 in expectation when nothing changes.
 per process. Each completed rep is one JSON line; the results are committed to `runs/stage1/`, and a re-run
 computes only missing reps. Gates are computed by `code/aggregate_stage1.py`. The KKK part (0.10, 0.13) reads
 FAIR-MAST data of Stage-1 pool shots only and runs separately.
+
+**KKK part (0.10, 0.13; `code/kkk.py`).**
+- Stage-1 pool: shots of M6–M7 whose label group (as in the pre-H0 count) is flux_exhausted, programmed_rampdown or
+  smooth_end, and that are in no equal-gap Paper B triplet of M6–M9 in any role (`inputs/equal_gap_M6-M9.csv`,
+  exported from the frozen triplet file with `tools/export_equal_gap.py`).
+- ip_ref is the programmed current as in Paper B's extras: |pulse_schedule/i_plasma| held at its last value on the
+  shot's summary time grid. FT_start / FT_end, programme matching (`scripts/twin_check.compare`, same campaign,
+  t_stop = the earlier t_quench) and E2/E3 all use that series; E2 and E3 interpolate it, and summary/ip, linearly.
+  The 0.1 ms grid over I is t_e − 10.14 ms + k·0.1 ms (k = 0, 1, …, while < t_e) plus t_e itself. A grid point
+  outside a signal's samples, or next to a non-finite sample, is a missing value (triplet not eligible).
+- Nearest match: for each pool shot P, the smallest g ≤ 10 for which (P, P − g, P − 2g) qualifies.
+- Placement: D is drawn with replacement from the 355 values t_loss − FT_start of the M6–M7 E1 lost shots, by a
+  generator with rule G (S1, "KKK", rep = P's shot number); the first draw and up to 20 redraws, the first that passes
+  E2, E3 and E4 for all three shots is used. A shot without the stored array has all channels data-invalid.
+- K3 flips: rule G (S1, "flip-KKK", 0); two-sided p counts |T_b| ≥ |T|. Bootstrap: (S1, "boot-KKK", 0), 10,000
+  resamples of days with replacement, all components of a drawn day enter.
+- Reported correlation of s between windows ending at t_e and t_e − 20 ms: Pearson, shot score = median over the
+  channels valid in both windows of that shot (≥ 3). Median pairwise channel Spearman ρ: over shot-windows at t_e.
+- Mirnov reads are refused for shots not on `inputs/kkk_allow_list.csv` (the shots of the metadata-eligible triples,
+  committed before any Mirnov read); every read is logged.
