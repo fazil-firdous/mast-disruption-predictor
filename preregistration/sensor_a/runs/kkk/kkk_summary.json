@@ -1,0 +1,54 @@
+{
+ "metadata_triples": 1083,
+ "metadata_components": 285,
+ "metadata_days": 214,
+ "placed_triples": 985,
+ "placed_components": 267,
+ "placed_days": 203,
+ "dropped_triples": 98,
+ "evaluable_components": 46,
+ "evaluable_days": 37,
+ "scored_triples": 64,
+ "minimum_holds": false,
+ "K1_fraction": 0.0649746192893401,
+ "K1_pass": false,
+ "K2_fraction": 0.09382978723404255,
+ "K2_pass": true,
+ "T_KKK": -0.13315481585176916,
+ "p_one_sided": 0.7040529594704052,
+ "p_two_sided": 0.5914940850591494,
+ "SE_flip": 0.23743935437622743,
+ "K3_pass": null,
+ "CI95": [
+  -0.575270403936977,
+  0.36312163196118086
+ ],
+ "U_KKK": 0.36312163196118086,
+ "SD_Dc": 1.6882780841342298,
+ "channel_invalid_rate": 0.6818950930626058,
+ "median_channel_spearman": 0.14479686188269564,
+ "corr_s_te_te20": 0.533774584955292,
+ "mean_g2_over_components": 5.293478260869565,
+ "f_star_quantiles": {
+  "5": 3534.5,
+  "25": 6290.4,
+  "50": 10274.9,
+  "75": 14301.9,
+  "95": 19849.5
+ },
+ "s_quantiles": {
+  "5": -3.912,
+  "25": -3.369,
+  "50": -2.655,
+  "75": -1.785,
+  "95": -0.414
+ },
+ "invalid_reasons": {
+  "data: missing > 1%": 3552,
+  "pole out of band": 3301,
+  "real roots": 2850,
+  "data: flat run": 371,
+  "|z| > 1.02": 1
+ },
+ "mean_redraws": 3.8541089566020315
+}
