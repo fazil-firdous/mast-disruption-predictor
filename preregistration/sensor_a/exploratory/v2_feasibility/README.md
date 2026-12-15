@@ -101,3 +101,45 @@ These choices are left to the version-2 protocol and its review:
 - the generator parameters.
 
 Nothing here selects a variant by its contrast.
+
+## Addendum: open facts of the v2 draft (feas_v2rules.py, feas_v2rules_output.txt)
+
+The v2 draft (draft 1) left some facts open that the saved pool windows can settle. No new data were read and no contrast was computed. The windows are the same as above: the frozen v1 placements, ending at t_e.
+
+**K1 under the draft's rules.** The rules are: dB/dt; τ̂ < 50 µs counts as "no resolvable fluctuation" and is invalid; no floor; at least 2 common channels.
+
+| Half | K1 | Components | Days |
+|---|---|---|---|
+| Design | 0.179 | 58 | 49 |
+| Check | 0.202 | 54 | 44 |
+| All | 0.188 | 112 | 93 |
+
+Most of the drop comes from the new 50 µs rule. 46 % of in-band dB/dt poles have τ̂ < 50 µs (12 % have τ̂ < 20 µs). The share of data-valid windows that become "no resolvable fluctuation" is:
+
+| Channel | Share |
+|---|---|
+| 0 | 0.21 |
+| 1 | 0.22 |
+| 2 | 0.51 |
+| 3 | 0.37 |
+| 4 | 0.22 |
+
+The valid score rate by channel is 0.19 / 0.06 / 0.39 / 0.58 / 0.25 for channels 0–4. K2, counting capped scores only, is 0.004.
+
+**Valid τ̂ under the draft's rules.** The quantiles at 5 / 10 / 25 / 50 / 75 / 90 / 95 % are 53 / 56 / 68 / 100 / 192 / 407 / 656 µs.
+
+- 76 % of valid τ̂ are below 200 µs, the resolution limit given in the draft (3b.4).
+- 4 % lie in 250–320 µs.
+- 7.5 % are above 500 µs.
+
+**Native cadence.** The native interval is 2 µs in all 300 sampled windows.
+
+**Broadband spectral shape.** This is the median over 300 windows of the relative PSD, at native rate, of channels 2–4; the full table is in the output file.
+
+- **Channels 2 and 3.** The dB/dt spectrum is flat from 50 to 250 kHz (about 1 × 10⁻³ per bin), while the B spectrum keeps falling. This is white noise in dB/dt, which is what an integrated coil (model a of the draft) predicts. In-band (10–34 kHz) there is a broad hump only 2.5–4.5 times above that white level. There is no narrow line.
+- **Channel 4.** The dB/dt spectrum rises up to 100–150 kHz, so it is dominated by high-frequency noise. In-band it is at or below the white level, which is consistent with its low validity.
+
+**Reading (descriptive).** On the centre-column array at this lead, the in-band content of most windows is a broad hump on a white floor, not a resolvable damped mode:
+
+- most valid decay times fall below the resolution limit;
+- the draft's rules leave K1 at about 0.19.
