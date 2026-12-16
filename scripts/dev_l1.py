@@ -56,9 +56,10 @@ def load(features_path, horizon_ms):
     shots = shots[~shots["campaign"].isin(LOCKED)].reset_index(drop=True)
     windows = windows[windows["shot_id"].isin(shots["shot_id"])].reset_index(drop=True)
     win = dataset.labelled_windows(windows, shots, horizon_ms=horizon_ms)
-    l1 = pd.read_parquet(features_path)
-    l1 = l1[l1["shot_id"].isin(shots["shot_id"])]
-    win = win.merge(l1, on=["shot_id", "t_end"], how="left")
+    if features_path and os.path.exists(features_path):
+        l1 = pd.read_parquet(features_path)
+        l1 = l1[l1["shot_id"].isin(shots["shot_id"])]
+        win = win.merge(l1, on=["shot_id", "t_end"], how="left")
     win["campaign"] = win["shot_id"].map(shots.set_index("shot_id")["campaign"])
     return win, shots
 
