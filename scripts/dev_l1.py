@@ -22,6 +22,8 @@ Options:
   --delay-ms N   shift the new features N ms later within each shot (leak check: a real gain at >= 30 ms should
                  survive a 5 ms delay)
   --horizon-ms   training-label horizon (default config.HORIZON_MS)
+  --judge clear  the project's E15 default: unrecorded flat-top quenches (candidates) left out of training, and the
+                 threshold set and scored only on clear endings (noted disruptions the detector sees, no-quench shots)
 
 Usage:  MAST_HOME=... python scripts/dev_l1.py [--features PATH] [--out DIR]
 """
@@ -120,10 +122,15 @@ def coverage(test, cols):
             "clean_shots": float(has[clean].groupby(test.loc[clean, "shot_id"]).any().mean())}
 
 
-def run_fold(win, shots, train_c, test_c, sets, rng_seed=config.RANDOM_SEED):
+def run_fold(win, shots, train_c, test_c, sets, rng_seed=config.RANDOM_SEED, judge="all", drop_candidates=False):
     train_all = win[win["campaign"].isin(train_c)]
+    if drop_candidates:   # unrecorded flat-top quenches are neither normal nor disruptions in training (E15)
+        train_all = train_all[~train_all["candidate"]]
     test = win[win["campaign"].isin(test_c)].reset_index(drop=True)
     fit, val = split_train_val(train_all)
+    if judge == "clear":  # tuned and judged on endings everyone agrees on: noted+detected disruptions, no quench
+        val = val[val["clear"]]
+        test = test[test["clear"]].reset_index(drop=True)
     res, mats = {}, {}
     for name, cols in sets.items():
         cols = [c for c in cols if fit[c].notna().any()]
@@ -179,7 +186,10 @@ def main():
     ap.add_argument("--out", default=os.path.join(config.HOME_DIR, "dev_l1"))
     ap.add_argument("--delay-ms", type=int, default=0)
     ap.add_argument("--horizon-ms", type=int, default=config.HORIZON_MS)
+    ap.add_argument("--judge", choices=["all", "clear"], default="all",
+                    help="clear: the project's E15 default (judge on clear endings, candidates out of training)")
     a = ap.parse_args()
+    drop = a.judge == "clear"
     win, shots = load(a.features, a.horizon_ms)
     base = features.model_features()
     bol = [c for c in win.columns if c.startswith("bol_")]
@@ -190,7 +200,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     report = {}
     for fold, (tr, te) in FOLDS.items():
-        res, test = run_fold(win, shots, tr, te, sets)
+        res, test = run_fold(win, shots, tr, te, sets, judge=a.judge, drop_candidates=drop)
         res["_coverage"] = {"bol": coverage(test, bol), "pcs": coverage(test, pcs)}
         report[fold] = res
         print(f"fold {fold}: train {tr} -> test {te}  {res['_n']}  coverage {res['_coverage']}")
@@ -203,7 +213,7 @@ def main():
                   f"c50 {m['catch50']:.3f} c100 {m['catch100']:.3f} early {m['early_share']:.3f} | "
                   f"carried FA {c['fa']:.3f} c30 {c['catch30']:.3f} | recal FA {r['recal']['fa']:.3f} "
                   f"c30 {r['recal']['catch30']:.3f}{gs}")
-    tag = f"h{a.horizon_ms}_d{a.delay_ms}"
+    tag = f"h{a.horizon_ms}_d{a.delay_ms}" + ("_clear" if a.judge == "clear" else "")
     with open(os.path.join(a.out, f"dev_l1_{tag}.json"), "w") as f:
         json.dump(report, f, indent=1, default=float)
 

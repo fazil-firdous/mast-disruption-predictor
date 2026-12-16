@@ -37,6 +37,9 @@ STEPS = [
     ("level-1 features (shipped)", ["scripts/l1_install.py"], ["scripts/l1_install.py", SHIPPED_REL], True),
     ("dev screen", ["scripts/dev_l1.py"], DEV, True),
     ("dev screen, 5 ms delay", ["scripts/dev_l1.py", "--delay-ms", "5"], DEV, True),
+    # the project's E15 default: candidates out of training, judged on clear endings
+    ("dev screen, clear endings", ["scripts/dev_l1.py", "--judge", "clear"], DEV, True),
+    ("dev screen, clear endings, 5 ms delay", ["scripts/dev_l1.py", "--judge", "clear", "--delay-ms", "5"], DEV, True),
     ("DiD screen", ["scripts/did_screen.py"], DEV + ["scripts/did_screen.py"], True),
     ("DiD placebo", ["scripts/did_screen.py", "--placebo"], DEV + ["scripts/did_screen.py"], True),
     ("deviation map", ["scripts/deviation_map.py"], DEV + ["scripts/deviation_map.py"], True),
