@@ -19,7 +19,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from scripts import l1_track, predict_shot, repeat_runs, v3_runs
+from scripts import l1_track, predict_shot, repeat_runs, scout_relay, v3_runs
 from src import banner, config, experiment, explain, gold, literature, notify, relay, resume, server, sources, status_card
 from src.data import check_connection, check_shot_table, host_reachable
 
@@ -524,9 +524,16 @@ def watch_literature(state):
         notify.send(literature.digest(new))
 
 
+SCOUT_RELAY_EVERY_S = 600
+_last_scout_relay = [0.0]
+
+
 def run_watchers(state):
     """Run whichever watcher is due. A failing watcher is reported, never fatal."""
     now = time.time()
+    if now - _last_scout_relay[0] > SCOUT_RELAY_EVERY_S:   # literature scout digests -> Telegram
+        _last_scout_relay[0] = now
+        scout_relay.relay()
     for name, due, func in [("data sources", server.due(state["last_probe_at"], config.WATCH_SOURCES_HOURS, now),
                              watch_sources),
                             ("literature", server.due(state["last_literature_at"], 24 * config.LITERATURE_DAYS, now),
