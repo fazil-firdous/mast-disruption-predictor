@@ -24,6 +24,8 @@ from src import config  # noqa: E402
 STATE = os.path.join(config.LOGS_DIR, "l1_track.json")
 DATASET_STAMP = os.path.join(config.PROCESSED_DIR, "stamp.json")
 
+SHIPPED_REL = "results/level1/l1_features_m5m7.parquet"
+RAW_ABM = os.path.join(config.HOME_DIR, "data", "level1", "abm")
 # (name, script arguments, scripts whose code the result depends on, needs the built windows table)
 FETCH = ["scripts/level1_fetch.py"]
 FEAT = FETCH + ["scripts/l1_features.py"]
@@ -31,6 +33,8 @@ DEV = FEAT + ["scripts/dev_l1.py", "src/dataset.py", "src/features.py", "src/mod
 STEPS = [
     ("level-1 download", ["scripts/level1_fetch.py", "--sources", "abm", "xdc", "--workers", "16"], FETCH, False),
     ("level-1 features", ["scripts/l1_features.py"], FEAT, True),
+    # servers that cannot reach STFC install the shipped M5-M7 table instead of the two steps above
+    ("level-1 features (shipped)", ["scripts/l1_install.py"], ["scripts/l1_install.py", SHIPPED_REL], True),
     ("dev screen", ["scripts/dev_l1.py"], DEV, True),
     ("dev screen, 5 ms delay", ["scripts/dev_l1.py", "--delay-ms", "5"], DEV, True),
     ("DiD screen", ["scripts/did_screen.py"], DEV + ["scripts/did_screen.py"], True),
@@ -61,7 +65,7 @@ def stamps():
         h = hashlib.sha256((prev + json.dumps(args) + _hash_files(deps)
                             + (data if needs_windows else "")).encode()).hexdigest()[:16]
         out[name] = h
-        if name in ("level-1 download", "level-1 features"):
+        if name in ("level-1 download", "level-1 features", "level-1 features (shipped)"):
             prev = h   # later steps depend on the features; the screens do not depend on each other
     return out
 
@@ -82,11 +86,30 @@ def write_state(state):
     os.replace(tmp, STATE)
 
 
+def stfc_reachable():
+    """True if the STFC level-1 store answers (the download and feature steps run here), else the shipped
+    feature table is installed instead."""
+    from src.data import check_connection   # the server's own check: reads one shot from the same host
+    try:
+        return check_connection(attempts=2)[0]
+    except Exception:
+        return False
+
+
+def active_steps():
+    """The steps for this server: download + features where STFC answers (or raw files are already here),
+    otherwise the shipped table."""
+    have_raw = os.path.isdir(RAW_ABM) and len(os.listdir(RAW_ABM)) > 1000
+    direct = have_raw or stfc_reachable()
+    drop = ("level-1 features (shipped)",) if direct else ("level-1 download", "level-1 features")
+    return [s for s in STEPS if s[0] not in drop]
+
+
 def next_step(windows_ready):
     """(name, command) of the first step whose stamp changed, or None. Steps that need the windows table wait
     until it exists."""
     done, now = read_state(), stamps()
-    for name, args, _, needs_windows in STEPS:
+    for name, args, _, needs_windows in active_steps():
         if done.get(name, {}).get("stamp") == now[name]:
             continue
         if needs_windows and not windows_ready:
@@ -116,7 +139,7 @@ def summary(name, code, log_path, n=30):
 def status_text(windows_ready=True):
     done, now = read_state(), stamps()
     rows = []
-    for name, *_ in STEPS:
+    for name, *_ in active_steps():
         d = done.get(name)
         mark = ("done" if d and d["stamp"] == now[name] and d["exit"] == 0 else
                 "failed" if d and d["stamp"] == now[name] else "to run")
