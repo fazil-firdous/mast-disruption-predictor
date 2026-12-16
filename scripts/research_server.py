@@ -19,7 +19,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from scripts import predict_shot, repeat_runs, v3_runs
+from scripts import l1_track, predict_shot, repeat_runs, v3_runs
 from src import banner, config, experiment, explain, gold, literature, notify, relay, resume, server, sources, status_card
 from src.data import check_connection, check_shot_table, host_reachable
 
@@ -108,6 +108,8 @@ def handle_command(name, arg, state):
     elif name == "run":
         state["force_pipeline"] = True
         notify.send("full run queued")
+    elif name == "l1":
+        notify.send(l1_track.status_text())
     elif name == "gold":
         send_next_gold(state)
     elif name in gold.ANSWERS and state["gold_current"] is not None:
@@ -138,7 +140,7 @@ def handle_command(name, arg, state):
             proc.terminate()
         notify.send(f"stopping {CURRENT['job']}")
     else:
-        notify.send(server.HELP)
+        notify.send(server.HELP + "\n/l1 - level-1 track: which steps are done")
 
 
 def send_next_gold(state):
@@ -201,6 +203,12 @@ def run_jobs(jobs, state, threads=None):
     state["job_pids"] = []
     show_progress(state, f"{label} finished (exit {', '.join(map(str, codes))})")
     return codes, peak
+
+
+def run_l1_step(state, name, cmd):
+    """One step of the level-1 track (scripts/l1_track.py); its summary goes to Telegram."""
+    codes, _ = run_jobs([(f"L1 {name}", cmd)], state)
+    notify.send(l1_track.record(name, codes[0], CURRENT["log"]))
 
 
 def run_job(label, cmd, state):
@@ -559,9 +567,13 @@ def main():
             status_card.send("daily update: still running", state)
             state["last_heartbeat"] = time.time()
         run_watchers(state)
-        job = server.next_job(state, head(), time.time(),
-                              os.path.exists(os.path.join(config.PROCESSED_DIR, "windows.parquet")))
-        if job is None:
+        ready = os.path.exists(os.path.join(config.PROCESSED_DIR, "windows.parquet"))
+        job = server.next_job(state, head(), time.time(), ready)
+        # the level-1 track goes before the repeat runs, never before a due full run
+        step = l1_track.next_step(ready) if job != "pipeline" and not state["paused"] else None
+        if step is not None:
+            run_l1_step(state, *step)
+        elif job is None:
             poll_commands(state)
         elif job == "idle":
             run_idle(state)

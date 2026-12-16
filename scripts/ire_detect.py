@@ -36,7 +36,10 @@ MIRNOV_X = 5.0
 MERGE_MS = 5
 TOL_MS = 10
 TQ_MS = 4
-LABELS = os.path.join(config.HOME_DIR, "labels_m5m7.parquet")   # shot labels with t_quench (dataset.label_shots)
+# shot labels with t_quench: the built dataset's shot table, else a separate label file (dataset.label_shots)
+LABELS = next((p for p in (os.path.join(config.PROCESSED_DIR, "shots.parquet"),
+                           os.path.join(config.HOME_DIR, "labels_m5m7.parquet")) if os.path.exists(p)),
+              os.path.join(config.HOME_DIR, "labels_m5m7.parquet"))
 
 
 def detect(t, ip, mir=None, theta=0.01):
