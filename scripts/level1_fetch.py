@@ -65,7 +65,9 @@ def fetch(source, shot, retries=4):
                 v = var.isel({td: np.flatnonzero(sel)}).transpose(td, ...)
                 out[f"t__{name}"] = t[sel]
                 out[f"x__{name}"] = np.asarray(v.values, dtype=np.float32)
-            np.savez_compressed(path, **out)
+            tmp = path[:-4] + ".part.npz"   # write then rename, so a killed run never leaves a half file
+            np.savez_compressed(tmp, **out)
+            os.replace(tmp, path)
             return "ok"
         except Exception as err:   # network hiccups: back off and retry
             last = err
