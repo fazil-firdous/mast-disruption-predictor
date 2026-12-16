@@ -1,0 +1,273 @@
+"""Re-score the level-1 detector screen under Evaluation Rule v1 (docs/evaluation_rule_v1.md), M5-M7 only.
+
+First pass: models trained as in scripts/dev_l1.py (label "both", 30 ms horizon, every training window), on 80% of
+the training run days; the other 20% give the carried threshold. Input sets: baseline, +bol, +pcs, +both; 5 seeds each.
+Scored only inside each shot's protected window W; positives = rule-v1 LOSS, negatives = END and SMOOTH.
+
+Reports per fold and input set (mean over seeds, and the seed spread): realised false-alarm rate of the carried
+threshold, false alarms per second of W, end-phase alarm rate (EPAR), catch@L for eligible losses and for all losses,
+the transplant null(L), catch - null with a day-cluster interval, and the gain over baseline with its interval and
+seed SD. Matched-threshold catch rates are printed as a secondary ranking.
+
+Needs MAST_HOME/rule_v1/shot_classes_<tag>.parquet from scripts/rule_v1.py.
+Usage: MAST_HOME=... python scripts/dev_rule_v1.py [--seeds 5] [--boot 2000] [--tag v1]
+"""
+import argparse
+import json
+import os
+import sys
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from src import config, features, models  # noqa: E402
+import dev_l1  # noqa: E402
+
+LEADS_MS = (10, 30, 50, 100)
+FA = 0.05
+ARM_ELIG_S = 0.025      # earliest time a K=2 alarm can exist in W, after t_FT0
+VAL_DAY_SHARE = 0.20
+N_NULL = 200
+NEAREST = 40
+
+
+def k2_levels(frame, score):
+    """Per window: the K=2 alarm level min(score, previous score in the same shot and frame), NaN for the first."""
+    s = pd.Series(score, index=frame.index)
+    prev = s.groupby(frame["shot_id"]).shift(1)
+    return np.fmin(s.to_numpy(), prev.to_numpy()) if len(s) else np.array([])
+
+
+def shot_table(frame, score, theta=None):
+    """Per shot: level (max K=2 level) and, if theta is given, the first alarm time (NaN if none)."""
+    lv = k2_levels(frame, score)
+    df = pd.DataFrame({"shot_id": frame["shot_id"].to_numpy(), "t_end": frame["t_end"].to_numpy(), "lv": lv})
+    out = df.groupby("shot_id")["lv"].max().rename("level").to_frame()
+    if theta is not None:
+        hit = df[df["lv"] >= theta]
+        out["t_alarm"] = hit.groupby("shot_id")["t_end"].min()
+    return out
+
+
+def carried_theta(levels):
+    lv = np.asarray(levels, float)
+    lv = np.where(np.isfinite(lv), lv, -np.inf)
+    return float(np.quantile(lv, 1 - FA, method="higher")) + 1e-12
+
+
+def in_w(frame):
+    return (frame["t_end"] >= frame["w_start"]) & (frame["t_end"] < frame["w_end"])
+
+
+def null_pools(test_shots):
+    """For each loss: the negatives of the same run day, else the NEAREST nearest shot numbers among negatives."""
+    neg = test_shots[test_shots["neg"]]
+    by_day = neg.groupby("day")["shot_id"].apply(np.array).to_dict()
+    neg_ids = neg["shot_id"].to_numpy()
+    pools = {}
+    for r in test_shots[test_shots["pos"]].itertuples():
+        p = by_day.get(r.day)
+        if p is None or len(p) == 0:
+            p = neg_ids[np.argsort(np.abs(neg_ids - r.shot_id))[:NEAREST]]
+        pools[r.shot_id] = p
+    return pools
+
+
+def null_hits(test_shots, pools, rel_alarm, rng):
+    """Per eligible-or-not loss and lead: share of N_NULL transplanted negative alarms that would count as a catch."""
+    rel = rel_alarm  # dict negative shot -> first alarm time minus its t_FT0 (NaN if none)
+    out = {L: {} for L in LEADS_MS}
+    for r in test_shots[test_shots["pos"]].itertuples():
+        d = rng.choice(pools[r.shot_id], N_NULL)
+        rr = np.array([rel.get(x, np.nan) for x in d])
+        tt = r.t_ft0 + rr
+        for L in LEADS_MS:
+            ok = np.isfinite(rr) & (tt >= r.t_ft0 + ARM_ELIG_S) & (tt <= r.t_d - L / 1e3)
+            out[L][r.shot_id] = ok.mean()
+    return out
+
+
+def score_set(model, cols, test, test_shots, theta):
+    """Per-shot outcomes for one fitted model at threshold theta."""
+    s_all = models.scores(model, test[cols])
+    w = in_w(test).to_numpy()
+    tw = test[w]
+    st = shot_table(tw, s_all[w], theta)
+    # end phase: negatives' windows at or after t_PE (the K=2 sequence continues across the boundary)
+    full = shot_table(test, s_all, theta)
+    after_alarm = test.assign(lv=k2_levels(test, s_all))
+    after_alarm = after_alarm[(after_alarm["t_end"] >= after_alarm["t_pe"]) & (after_alarm["lv"] >= theta)]
+    alarmed_after = set(after_alarm["shot_id"].unique())
+    ts = test_shots.set_index("shot_id")
+    res = ts[["pos", "neg", "day", "t_ft0", "t_d", "w_start", "w_end"]].copy()
+    res["level"] = st["level"].reindex(res.index)
+    res["t_alarm"] = st["t_alarm"].reindex(res.index)
+    res["end_alarm"] = res.index.isin(alarmed_after) & ~np.isfinite(res["t_alarm"].to_numpy(float))
+    res["level_full"] = full["level"].reindex(res.index)
+    return res
+
+
+def summarise(res, null, boot_days, rng, n_boot):
+    pos, neg = res[res["pos"]], res[res["neg"]]
+    fa = np.isfinite(neg["t_alarm"].to_numpy(float))
+    w_sec = (neg["w_end"] - neg["w_start"]).clip(lower=0).sum()
+    out = {"fa": float(fa.mean()), "fa_per_s": float(fa.sum() / max(w_sec, 1e-9)),
+           "epar": float(neg["end_alarm"].mean()), "n_pos": int(len(pos)), "n_neg": int(len(neg))}
+    for L in LEADS_MS:
+        lead = (pos["t_d"] - pos["t_alarm"]) * 1e3
+        catch = (lead >= L - 1e-6).to_numpy()
+        elig = ((pos["t_d"] - L / 1e3) >= pos["t_ft0"] + ARM_ELIG_S).to_numpy()
+        nl = pos.index.map(null[L]).to_numpy(float)
+        out[f"catch{L}"] = float(catch[elig].mean()) if elig.any() else np.nan
+        out[f"catch{L}_all"] = float(catch.mean())
+        out[f"null{L}"] = float(nl[elig].mean()) if elig.any() else np.nan
+        out[f"n_elig{L}"] = int(elig.sum())
+    return out
+
+
+def per_shot_catch(res, null, L):
+    pos = res[res["pos"]]
+    elig = ((pos["t_d"] - L / 1e3) >= pos["t_ft0"] + ARM_ELIG_S)
+    pos = pos[elig]
+    lead = (pos["t_d"] - pos["t_alarm"]) * 1e3
+    return pd.DataFrame({"day": pos["day"], "catch": (lead >= L - 1e-6).astype(float),
+                         "null": pos.index.map(null[L]).astype(float)}, index=pos.index)
+
+
+def day_boot(frames, n_boot, rng):
+    """Bootstrap over run days of mean(catch) - mean(null) for each frame (dict name -> per-shot frame), paired."""
+    days = np.unique(np.concatenate([f["day"].to_numpy() for f in frames.values()]))
+    out = {n: [] for n in frames}
+    idx = {n: f.groupby("day").indices for n, f in frames.items()}
+    for _ in range(n_boot):
+        pick = rng.choice(days, len(days))
+        for n, f in frames.items():
+            rows = np.concatenate([idx[n][d] for d in pick if d in idx[n]] or [np.array([], int)])
+            sub = f.iloc[rows]
+            out[n].append((sub["catch"].mean(), sub["null"].mean()) if len(sub) else (np.nan, np.nan))
+    return {n: np.array(v) for n, v in out.items()}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--features", default=os.path.join(config.HOME_DIR, "data", "level1", "l1_features_dev.parquet"))
+    ap.add_argument("--tag", default="v1")
+    ap.add_argument("--seeds", type=int, default=5)
+    ap.add_argument("--boot", type=int, default=2000)
+    ap.add_argument("--out", default=os.path.join(config.HOME_DIR, "rule_v1"))
+    a = ap.parse_args()
+    cls = pd.read_parquet(os.path.join(config.HOME_DIR, "rule_v1", f"shot_classes_{a.tag}.parquet"))
+    win, shots = dev_l1.load(a.features, config.HORIZON_MS)
+    keep = ["shot_id", "cls", "t_ft0", "t_pe", "w_start", "w_end", "t_d"]
+    win = win.drop(columns=[c for c in ("t_d",) if c in win.columns]).merge(cls[keep], on="shot_id", how="left")
+    day = shots.set_index("shot_id")["day"]
+    base = features.model_features()
+    bol = [c for c in win.columns if c.startswith("bol_")]
+    pcs = [c for c in win.columns if c.startswith("pcs_")]
+    sets = {"baseline": base, "+bol": base + bol, "+pcs": base + pcs, "+both": base + bol + pcs}
+    rng = np.random.default_rng(config.RANDOM_SEED)
+    report = {}
+    for fold, (tr_c, te_c) in dev_l1.FOLDS.items():
+        train_all = win[win["campaign"].isin(tr_c)]
+        tdays = np.sort(train_all["shot_id"].map(day).unique())
+        val_days = set(np.random.default_rng(config.RANDOM_SEED).permutation(tdays)[: int(round(VAL_DAY_SHARE * len(tdays)))])
+        is_val = train_all["shot_id"].map(day).isin(val_days)
+        fit, val = train_all[~is_val], train_all[is_val]
+        val = val[val["cls"].isin(["END", "SMOOTH"]) & in_w(val)]
+        test = win[win["campaign"].isin(te_c) & win["cls"].isin(["LOSS", "END", "SMOOTH"])]
+        test = test.sort_values(["shot_id", "t_end"]).reset_index(drop=True)
+        ts = cls[cls["shot_id"].isin(test["shot_id"].unique())].copy()
+        ts["pos"], ts["neg"] = ts["cls"] == "LOSS", ts["cls"].isin(["END", "SMOOTH"])
+        ts["day"] = ts["shot_id"].map(day)
+        pools = null_pools(ts)
+        fold_res = {}
+        per_seed = {n: [] for n in sets}
+        shot_frames = {n: {L: [] for L in LEADS_MS} for n in sets}
+        for name, cols in sets.items():
+            cols = [c for c in cols if fit[c].notna().any()]
+            for seed in range(1, a.seeds + 1):
+                m = models.make_model("hgb", dev_l1.HGB)
+                m.set_params(random_state=seed)
+                m.fit(fit[cols], fit["label"])
+                vs = models.scores(m, val[cols])
+                theta = carried_theta(shot_table(val, vs)["level"])
+                res = score_set(m, cols, test, ts, theta)
+                neg = res[res["neg"]]
+                rel = ((neg["t_alarm"] - neg["t_ft0"])).to_dict()
+                null = null_hits(ts, pools, rel, rng)
+                summ = summarise(res, null, None, rng, 0)
+                # matched threshold (secondary): set on the test negatives' levels in W
+                th_m = carried_theta(neg["level"])
+                res_m = score_set(m, cols, test, ts, th_m)
+                pm = res_m[res_m["pos"]]
+                for L in LEADS_MS:
+                    elig = ((pm["t_d"] - L / 1e3) >= pm["t_ft0"] + ARM_ELIG_S)
+                    lead = (pm["t_d"] - pm["t_alarm"]) * 1e3
+                    summ[f"matched_catch{L}"] = float((lead[elig] >= L - 1e-6).mean())
+                    shot_frames[name][L].append(per_shot_catch(res, null, L))
+                summ["theta"] = theta
+                per_seed[name].append(summ)
+                print(f"fold {fold} {name:9s} seed {seed}: FA {summ['fa']:.3f} EPAR {summ['epar']:.3f} "
+                      + " ".join(f"c{L} {summ[f'catch{L}']:.3f}/null {summ[f'null{L}']:.3f}" for L in LEADS_MS),
+                      flush=True)
+        # seed means, catch-minus-null intervals and gains over baseline
+        for name in sets:
+            df = pd.DataFrame(per_seed[name])
+            fold_res[name] = {"mean": df.mean(numeric_only=True).to_dict(), "sd": df.std(numeric_only=True).to_dict()}
+        for L in LEADS_MS:
+            frames = {}
+            for name in sets:
+                fr = pd.concat(shot_frames[name][L])
+                frames[name] = fr.groupby(level=0).agg(day=("day", "first"), catch=("catch", "mean"),
+                                                       null=("null", "mean"))
+            boots = day_boot(frames, a.boot, rng)
+            for name in sets:
+                b = boots[name]
+                d = b[:, 0] - b[:, 1]
+                fold_res[name][f"cmn{L}"] = {"point": float(frames[name]["catch"].mean() - frames[name]["null"].mean()),
+                                             "lo": float(np.nanpercentile(d, 2.5)), "hi": float(np.nanpercentile(d, 97.5))}
+                if name != "baseline":
+                    g = b[:, 0] - boots["baseline"][:, 0]
+                    seed_g = [s[f"catch{L}"] - bs[f"catch{L}"] for s, bs in zip(per_seed[name], per_seed["baseline"])]
+                    point = float(frames[name]["catch"].mean() - frames["baseline"]["catch"].mean())
+                    lo, hi = float(np.nanpercentile(g, 2.5)), float(np.nanpercentile(g, 97.5))
+                    sd = float(np.std(seed_g, ddof=1)) if len(seed_g) > 1 else np.nan
+                    fold_res[name][f"gain{L}"] = {"point": point, "lo": lo, "hi": hi, "seed_sd": sd,
+                                                  "wins": bool(lo > 0 and point > 2 * sd)}
+        report[fold] = fold_res
+        print(f"\n== fold {fold}: train {tr_c} -> test {te_c}  LOSS {int(ts['pos'].sum())}, negatives "
+              f"{int(ts['neg'].sum())} (END {int((ts['cls'] == 'END').sum())}, SMOOTH {int((ts['cls'] == 'SMOOTH').sum())})")
+        for name in sets:
+            m, sd = fold_res[name]["mean"], fold_res[name]["sd"]
+            print(f"  {name:9s} carried FA {m['fa']:.3f} ({m['fa_per_s']:.3f}/s) EPAR {m['epar']:.3f} | "
+                  + " | ".join(f"@{L}: {m[f'catch{L}']:.3f}±{sd[f'catch{L}']:.3f} null {m[f'null{L}']:.3f} "
+                               f"c-n [{fold_res[name][f'cmn{L}']['lo']:+.3f},{fold_res[name][f'cmn{L}']['hi']:+.3f}]"
+                               for L in LEADS_MS))
+            for L in (30, 100):
+                g = fold_res[name].get(f"gain{L}")
+                if g:
+                    print(f"            gain@{L} {g['point']:+.3f} [{g['lo']:+.3f}, {g['hi']:+.3f}] seed SD "
+                          f"{g['seed_sd']:.3f} -> {'WINS' if g['wins'] else 'no win'}")
+            print(f"            matched: " + " ".join(f"@{L} {m[f'matched_catch{L}']:.3f}" for L in LEADS_MS)
+                  + f"   eligible n: " + " ".join(f"@{L} {int(m[f'n_elig{L}'])}" for L in LEADS_MS))
+        sys.stdout.flush()
+    print("\n== rule v1 summary (carried threshold, eligible losses; c-n = catch minus transplant null, 95% day CI)")
+    for fold, fr in report.items():
+        for name, v in fr.items():
+            m = v["mean"]
+            line = (f"{fold} {name:9s} FA {m['fa']:.3f} EPAR {m['epar']:.3f} | "
+                    + " ".join(f"@{L} {m[f'catch{L}']:.3f}-{m[f'null{L}']:.3f} [{v[f'cmn{L}']['lo']:+.3f},"
+                               f"{v[f'cmn{L}']['hi']:+.3f}]" for L in (30, 100)))
+            g = v.get("gain30")
+            if g:
+                line += f" | gain@30 {g['point']:+.3f} [{g['lo']:+.3f},{g['hi']:+.3f}] {'WINS' if g['wins'] else 'no win'}"
+            print(line)
+    os.makedirs(a.out, exist_ok=True)
+    with open(os.path.join(a.out, f"dev_rule_{a.tag}.json"), "w") as f:
+        json.dump(report, f, indent=1, default=float)
+
+
+if __name__ == "__main__":
+    main()

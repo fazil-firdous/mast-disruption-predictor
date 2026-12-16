@@ -43,6 +43,9 @@ STEPS = [
     ("DiD screen", ["scripts/did_screen.py"], DEV + ["scripts/did_screen.py"], True),
     ("DiD placebo", ["scripts/did_screen.py", "--placebo"], DEV + ["scripts/did_screen.py"], True),
     ("deviation map", ["scripts/deviation_map.py"], DEV + ["scripts/deviation_map.py"], True),
+    # Evaluation Rule v1 (docs/evaluation_rule_v1.md): termination classes, then the screen re-scored under it
+    ("rule v1 classes", ["scripts/rule_v1.py"], ["scripts/rule_v1.py", "src/extras.py"], True),
+    ("rule v1 re-score", ["scripts/dev_rule_v1.py"], DEV + ["scripts/rule_v1.py", "scripts/dev_rule_v1.py"], True),
     ("IRE detector", ["scripts/ire_detect.py"], ["scripts/ire_detect.py", "src/extras.py"], True),
 ]
 # lines of a step's log that are noise in a Telegram summary
