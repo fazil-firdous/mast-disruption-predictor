@@ -118,7 +118,8 @@ def bolometer_features(shot, k):
         out["bol_prad"] = s.at(m5, k)
         out["bol_prad_d15"] = s.at(m5 - m5.shift(15), k)
         out["bol_prad_rel"] = _rel(Series(ms, np.maximum(v[:, 0], PRAD_FLOOR)), k)
-    if "t__i-bol" in z.files and "static__channel_status" in z.files:
+    need = ("t__i-bol", "static__channel_status", "static__channel_type", "static__z-chords", "static__r-chords")
+    if all(n in z.files for n in need):   # shot 13106 has no chord geometry
         t, x = z["t__i-bol"], z["x__i-bol"].astype(np.float64)
         if np.any(t < 0):
             x = x - np.nanmean(x[t < 0], axis=0)
