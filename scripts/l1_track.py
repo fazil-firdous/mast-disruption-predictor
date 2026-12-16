@@ -133,7 +133,9 @@ def summary(name, code, log_path, n=30):
         with open(log_path, errors="replace") as f:
             lines = [ln.rstrip() for ln in f.read().replace("\r", "\n").split("\n") if not NOISE.search(ln)]
     head = f"L1 track: {name} {'finished' if code == 0 else f'FAILED (exit {code})'}"
-    return head + "\n\n" + "\n".join(lines[-n:])
+    # the screens print their ranked table first (most important rows on top), so they keep the first lines
+    keep = lines[:n] if code == 0 and name.startswith("DiD") else lines[-n:]
+    return head + "\n\n" + "\n".join(keep)
 
 
 def status_text(windows_ready=True):
