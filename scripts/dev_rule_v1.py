@@ -30,6 +30,8 @@ FA = 0.05
 ARM_ELIG_S = 0.025      # earliest time a K=2 alarm can exist in W, after t_FT0
 VAL_DAY_SHARE = 0.20
 N_NULL = 200
+ENTRY = ("betan", "q95", "li", "fgw", "ne", "neutrons", "pnbi", "kappa", "ip_abs", "sol", "prad")
+ENTRY_AGE = 0.045
 NEAREST = 40
 
 
@@ -162,6 +164,7 @@ def main():
                          "trained only on W windows of LOSS/END/SMOOTH shots")
     ap.add_argument("--horizon-ms", type=float, default=None, help="training horizon for --target rule (default: config)")
     ap.add_argument("--sets", default="baseline,+bol,+pcs,+both")
+    ap.add_argument("--folds", default=None, help="e.g. 'C:M6>M7,D:M5>M7' (default: the A and B development folds)")
     a = ap.parse_args()
     cls = pd.read_parquet(os.path.join(config.HOME_DIR, "rule_v1", f"shot_classes_{a.tag}.parquet"))
     win, shots = dev_l1.load(a.features, config.HORIZON_MS)
@@ -172,6 +175,18 @@ def main():
     bol = [c for c in win.columns if c.startswith("bol_")]
     pcs = [c for c in win.columns if c.startswith("pcs_")]
     sets = {"baseline": base, "+bol": base + bol, "+pcs": base + pcs, "+both": base + bol + pcs}
+    # entry state: each shot's plasma state ENTRY_AGE after flat-top start, carried on every later window
+    # (NaN before that time, so nothing reaches back from the future), plus the flat-top age of the window
+    ent_src = [c for c in (f + "_mean" for f in ENTRY) if c in win.columns]
+    win = win.sort_values(["shot_id", "t_end"]).reset_index(drop=True)
+    first = win[win["t_end"] >= win["t_ft0"] + ENTRY_AGE].groupby("shot_id")[ent_src].first()
+    ent = first.add_prefix("entry_")
+    win = win.merge(ent, left_on="shot_id", right_index=True, how="left")
+    early = win["t_end"] < win["t_ft0"] + ENTRY_AGE
+    win.loc[early, list(ent.columns)] = np.nan
+    win["ft_age"] = win["t_end"] - win["t_ft0"]
+    sets["+entry"] = base + list(ent.columns) + ["ft_age"]
+    sets["+entry+both"] = base + bol + pcs + list(ent.columns) + ["ft_age"]
     sets = {k: v for k, v in sets.items() if k in a.sets.split(",")}
     hz = (a.horizon_ms or config.HORIZON_MS) / 1e3
     if a.target == "rule":
@@ -180,7 +195,15 @@ def main():
     name_sfx = "" if a.target == "both" else f"_rule{int(round(hz * 1e3))}"
     rng = np.random.default_rng(config.RANDOM_SEED)
     report = {}
-    for fold, (tr_c, te_c) in dev_l1.FOLDS.items():
+    folds = dev_l1.FOLDS
+    if a.folds:
+        folds = {}
+        for item in a.folds.split(","):
+            k, spec = item.split(":")
+            tr, te = spec.split(">")
+            folds[k] = (tuple(tr.split("+")), tuple(te.split("+")))
+        assert not any(c in ("M8", "M9") for v in folds.values() for part in v for c in part), "M8-M9 are locked"
+    for fold, (tr_c, te_c) in folds.items():
         train_all = win[win["campaign"].isin(tr_c)]
         tdays = np.sort(train_all["shot_id"].map(day).unique())
         val_days = set(np.random.default_rng(config.RANDOM_SEED).permutation(tdays)[: int(round(VAL_DAY_SHARE * len(tdays)))])
@@ -278,7 +301,7 @@ def main():
                 line += f" | gain@30 {g['point']:+.3f} [{g['lo']:+.3f},{g['hi']:+.3f}] {'WINS' if g['wins'] else 'no win'}"
             print(line)
     os.makedirs(a.out, exist_ok=True)
-    with open(os.path.join(a.out, f"dev_rule_{a.tag}{name_sfx}.json"), "w") as f:
+    with open(os.path.join(a.out, f"dev_rule_{a.tag}{name_sfx}{'_' + a.folds.replace(':', '').replace('>', '').replace('+', '').replace(',', '_') if a.folds else ''}.json"), "w") as f:
         json.dump(report, f, indent=1, default=float)
 
 
