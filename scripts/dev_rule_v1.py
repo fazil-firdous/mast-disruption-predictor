@@ -189,6 +189,8 @@ def main():
     ap.add_argument("--save-shots", action="store_true", help="write per-shot outcomes (seed 1) for later analysis")
     ap.add_argument("--fa", type=float, default=FA, help="false-alarm share the threshold is set for (default 0.05)")
     ap.add_argument("--folds", default=None, help="e.g. 'C:M6>M7,D:M5>M7' (default: the A and B development folds)")
+    ap.add_argument("--asm", default=os.path.join(config.HOME_DIR, "data", "level1", "asm_features.parquet"),
+                    help="saddle-coil n=1 features from scripts/asm_features.py (sets +asm, +both+asm)")
     a = ap.parse_args()
     FA = a.fa
     cls = pd.read_parquet(os.path.join(config.HOME_DIR, "rule_v1", f"shot_classes_{a.tag}.parquet"))
@@ -212,6 +214,12 @@ def main():
     win["ft_age"] = win["t_end"] - win["t_ft0"]
     sets["+entry"] = base + list(ent.columns) + ["ft_age"]
     sets["+entry+both"] = base + bol + pcs + list(ent.columns) + ["ft_age"]
+    if any(k.endswith("asm") for k in a.sets.split(",")):
+        asm = pd.read_parquet(a.asm)
+        win = win.merge(asm, on=["shot_id", "t_end"], how="left")
+        acols = [c for c in asm.columns if c.startswith("asm_")]
+        sets["+asm"] = base + acols
+        sets["+both+asm"] = base + bol + pcs + acols
     sets = {k: v for k, v in sets.items() if k in a.sets.split(",")}
     hz = (a.horizon_ms or config.HORIZON_MS) / 1e3
     if a.target == "rule":
