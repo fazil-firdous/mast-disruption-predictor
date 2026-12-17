@@ -157,6 +157,11 @@ def main():
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--boot", type=int, default=2000)
     ap.add_argument("--out", default=os.path.join(config.HOME_DIR, "rule_v1"))
+    ap.add_argument("--target", choices=("both", "rule"), default="both",
+                    help="training label: 'both' = the old label (first pass); 'rule' = rule-v1 LOSS within the horizon, "
+                         "trained only on W windows of LOSS/END/SMOOTH shots")
+    ap.add_argument("--horizon-ms", type=float, default=None, help="training horizon for --target rule (default: config)")
+    ap.add_argument("--sets", default="baseline,+bol,+pcs,+both")
     a = ap.parse_args()
     cls = pd.read_parquet(os.path.join(config.HOME_DIR, "rule_v1", f"shot_classes_{a.tag}.parquet"))
     win, shots = dev_l1.load(a.features, config.HORIZON_MS)
@@ -167,6 +172,12 @@ def main():
     bol = [c for c in win.columns if c.startswith("bol_")]
     pcs = [c for c in win.columns if c.startswith("pcs_")]
     sets = {"baseline": base, "+bol": base + bol, "+pcs": base + pcs, "+both": base + bol + pcs}
+    sets = {k: v for k, v in sets.items() if k in a.sets.split(",")}
+    hz = (a.horizon_ms or config.HORIZON_MS) / 1e3
+    if a.target == "rule":
+        win = win[win["cls"].isin(["LOSS", "END", "SMOOTH"])]
+        win = win.assign(label=((win["cls"] == "LOSS") & (win["t_end"] >= win["t_d"] - hz)).astype(int))
+    name_sfx = "" if a.target == "both" else f"_rule{int(round(hz * 1e3))}"
     rng = np.random.default_rng(config.RANDOM_SEED)
     report = {}
     for fold, (tr_c, te_c) in dev_l1.FOLDS.items():
@@ -175,6 +186,8 @@ def main():
         val_days = set(np.random.default_rng(config.RANDOM_SEED).permutation(tdays)[: int(round(VAL_DAY_SHARE * len(tdays)))])
         is_val = train_all["shot_id"].map(day).isin(val_days)
         fit, val = train_all[~is_val], train_all[is_val]
+        if a.target == "rule":
+            fit = fit[in_w(fit)]
         val = val[val["cls"].isin(["END", "SMOOTH"]) & in_w(val)]
         test = win[win["campaign"].isin(te_c) & win["cls"].isin(["LOSS", "END", "SMOOTH"])]
         test = test.sort_values(["shot_id", "t_end"]).reset_index(drop=True)
@@ -265,7 +278,7 @@ def main():
                 line += f" | gain@30 {g['point']:+.3f} [{g['lo']:+.3f},{g['hi']:+.3f}] {'WINS' if g['wins'] else 'no win'}"
             print(line)
     os.makedirs(a.out, exist_ok=True)
-    with open(os.path.join(a.out, f"dev_rule_{a.tag}.json"), "w") as f:
+    with open(os.path.join(a.out, f"dev_rule_{a.tag}{name_sfx}.json"), "w") as f:
         json.dump(report, f, indent=1, default=float)
 
 
