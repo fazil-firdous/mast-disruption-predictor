@@ -186,6 +186,7 @@ def main():
                          "campaign's first N run days, which are then left out of the scoring")
     ap.add_argument("--rolling-days", type=int, default=0,
                     help="rolling recalibration: each test day's threshold from the previous N days' END/SMOOTH shots")
+    ap.add_argument("--save-shots", action="store_true", help="write per-shot outcomes (seed 1) for later analysis")
     ap.add_argument("--fa", type=float, default=FA, help="false-alarm share the threshold is set for (default 0.05)")
     ap.add_argument("--folds", default=None, help="e.g. 'C:M6>M7,D:M5>M7' (default: the A and B development folds)")
     a = ap.parse_args()
@@ -267,6 +268,11 @@ def main():
                 if a.rolling_days:
                     theta = rolling_theta(res, theta, a.rolling_days)
                     res = score_set(m, cols, test, ts, theta)
+                if a.save_shots and seed == 1:
+                    os.makedirs(a.out, exist_ok=True)
+                    keep_c = ["shot_id", "cls", "note", "status_both", "campaign"]
+                    (res.join(cls.set_index("shot_id")[keep_c[1:]]).assign(theta=theta)
+                        .to_parquet(os.path.join(a.out, f"shots_{a.tag}{name_sfx}_{fold}_{name.replace('+', 'p')}.parquet")))
                 neg = res[res["neg"]]
                 rel = ((neg["t_alarm"] - neg["t_ft0"])).to_dict()
                 null = null_hits(ts, pools, rel, rng)
