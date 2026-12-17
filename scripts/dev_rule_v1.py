@@ -96,11 +96,14 @@ def score_set(model, cols, test, test_shots, theta):
     s_all = models.scores(model, test[cols])
     w = in_w(test).to_numpy()
     tw = test[w]
-    st = shot_table(tw, s_all[w], theta)
+    # theta is one number, or a Series of per-shot thresholds indexed by shot_id (rolling recalibration)
+    th_all = test["shot_id"].map(theta).to_numpy(float) if isinstance(theta, pd.Series) else theta
+    th_w = th_all[w] if isinstance(theta, pd.Series) else theta
+    st = shot_table(tw, s_all[w], th_w)
     # end phase: negatives' windows at or after t_PE (the K=2 sequence continues across the boundary)
-    full = shot_table(test, s_all, theta)
-    after_alarm = test.assign(lv=k2_levels(test, s_all))
-    after_alarm = after_alarm[(after_alarm["t_end"] >= after_alarm["t_pe"]) & (after_alarm["lv"] >= theta)]
+    full = shot_table(test, s_all, th_all)
+    after_alarm = test.assign(lv=k2_levels(test, s_all), th=th_all)
+    after_alarm = after_alarm[(after_alarm["t_end"] >= after_alarm["t_pe"]) & (after_alarm["lv"] >= after_alarm["th"])]
     alarmed_after = set(after_alarm["shot_id"].unique())
     ts = test_shots.set_index("shot_id")
     res = ts[["pos", "neg", "day", "t_ft0", "t_d", "w_start", "w_end"]].copy()
@@ -109,6 +112,19 @@ def score_set(model, cols, test, test_shots, theta):
     res["end_alarm"] = res.index.isin(alarmed_after) & ~np.isfinite(res["t_alarm"].to_numpy(float))
     res["level_full"] = full["level"].reindex(res.index)
     return res
+
+
+def rolling_theta(res, fallback, k_days, min_neg=20):
+    """Per-shot threshold: the FA quantile of the negatives' levels from the previous k_days run days of the same
+    campaign (their outcome is known by then); the carried threshold until min_neg such negatives exist."""
+    days = np.sort(res["day"].dropna().unique())
+    neg = res[res["neg"]]
+    out = pd.Series(fallback, index=res.index, dtype=float)
+    for i, d in enumerate(days):
+        prior = neg[neg["day"].isin(days[max(0, i - k_days):i])]["level"]
+        if len(prior) >= min_neg:
+            out[res["day"] == d] = carried_theta(prior)
+    return out
 
 
 def summarise(res, null, boot_days, rng, n_boot):
@@ -167,6 +183,8 @@ def main():
     ap.add_argument("--recal-days", type=int, default=0,
                     help="campaign-start recalibration: the threshold comes from the END/SMOOTH shots of the test "
                          "campaign's first N run days, which are then left out of the scoring")
+    ap.add_argument("--rolling-days", type=int, default=0,
+                    help="rolling recalibration: each test day's threshold from the previous N days' END/SMOOTH shots")
     ap.add_argument("--folds", default=None, help="e.g. 'C:M6>M7,D:M5>M7' (default: the A and B development folds)")
     a = ap.parse_args()
     cls = pd.read_parquet(os.path.join(config.HOME_DIR, "rule_v1", f"shot_classes_{a.tag}.parquet"))
@@ -197,6 +215,7 @@ def main():
         win = win.assign(label=((win["cls"] == "LOSS") & (win["t_end"] >= win["t_d"] - hz)).astype(int))
     name_sfx = "" if a.target == "both" else f"_rule{int(round(hz * 1e3))}"
     name_sfx += f"_recal{a.recal_days}" if a.recal_days else ""
+    name_sfx += f"_roll{a.rolling_days}" if a.rolling_days else ""
     rng = np.random.default_rng(config.RANDOM_SEED)
     report = {}
     folds = dev_l1.FOLDS
@@ -241,6 +260,9 @@ def main():
                 vs = models.scores(m, val[cols])
                 theta = carried_theta(shot_table(val, vs)["level"])
                 res = score_set(m, cols, test, ts, theta)
+                if a.rolling_days:
+                    theta = rolling_theta(res, theta, a.rolling_days)
+                    res = score_set(m, cols, test, ts, theta)
                 neg = res[res["neg"]]
                 rel = ((neg["t_alarm"] - neg["t_ft0"])).to_dict()
                 null = null_hits(ts, pools, rel, rng)
@@ -254,7 +276,7 @@ def main():
                     lead = (pm["t_d"] - pm["t_alarm"]) * 1e3
                     summ[f"matched_catch{L}"] = float((lead[elig] >= L - 1e-6).mean())
                     shot_frames[name][L].append(per_shot_catch(res, null, L))
-                summ["theta"] = theta
+                summ["theta"] = float(np.median(theta)) if isinstance(theta, pd.Series) else theta
                 per_seed[name].append(summ)
                 print(f"fold {fold} {name:9s} seed {seed}: FA {summ['fa']:.3f} EPAR {summ['epar']:.3f} "
                       + " ".join(f"c{L} {summ[f'catch{L}']:.3f}/null {summ[f'null{L}']:.3f}" for L in LEADS_MS),
