@@ -164,6 +164,9 @@ def main():
                          "trained only on W windows of LOSS/END/SMOOTH shots")
     ap.add_argument("--horizon-ms", type=float, default=None, help="training horizon for --target rule (default: config)")
     ap.add_argument("--sets", default="baseline,+bol,+pcs,+both")
+    ap.add_argument("--recal-days", type=int, default=0,
+                    help="campaign-start recalibration: the threshold comes from the END/SMOOTH shots of the test "
+                         "campaign's first N run days, which are then left out of the scoring")
     ap.add_argument("--folds", default=None, help="e.g. 'C:M6>M7,D:M5>M7' (default: the A and B development folds)")
     a = ap.parse_args()
     cls = pd.read_parquet(os.path.join(config.HOME_DIR, "rule_v1", f"shot_classes_{a.tag}.parquet"))
@@ -193,6 +196,7 @@ def main():
         win = win[win["cls"].isin(["LOSS", "END", "SMOOTH"])]
         win = win.assign(label=((win["cls"] == "LOSS") & (win["t_end"] >= win["t_d"] - hz)).astype(int))
     name_sfx = "" if a.target == "both" else f"_rule{int(round(hz * 1e3))}"
+    name_sfx += f"_recal{a.recal_days}" if a.recal_days else ""
     rng = np.random.default_rng(config.RANDOM_SEED)
     report = {}
     folds = dev_l1.FOLDS
@@ -213,6 +217,13 @@ def main():
             fit = fit[in_w(fit)]
         val = val[val["cls"].isin(["END", "SMOOTH"]) & in_w(val)]
         test = win[win["campaign"].isin(te_c) & win["cls"].isin(["LOSS", "END", "SMOOTH"])]
+        if a.recal_days:
+            tday = test["shot_id"].map(day)
+            first = set(np.sort(tday.unique())[: a.recal_days])
+            early = tday.isin(first)
+            val = test[early & test["cls"].isin(["END", "SMOOTH"]) & in_w(test)]
+            val = val.sort_values(["shot_id", "t_end"]).reset_index(drop=True)
+            test = test[~early]
         test = test.sort_values(["shot_id", "t_end"]).reset_index(drop=True)
         ts = cls[cls["shot_id"].isin(test["shot_id"].unique())].copy()
         ts["pos"], ts["neg"] = ts["cls"] == "LOSS", ts["cls"].isin(["END", "SMOOTH"])

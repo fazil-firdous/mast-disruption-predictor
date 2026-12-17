@@ -46,6 +46,11 @@ STEPS = [
     # Evaluation Rule v1 (docs/evaluation_rule_v1.md): termination classes, then the screen re-scored under it
     ("rule v1 classes", ["scripts/rule_v1.py"], ["scripts/rule_v1.py", "src/extras.py"], True),
     ("rule v1 re-score", ["scripts/dev_rule_v1.py"], DEV + ["scripts/rule_v1.py", "scripts/dev_rule_v1.py"], True),
+    ("rule v1, LOSS target 200 ms", ["scripts/dev_rule_v1.py", "--target", "rule", "--horizon-ms", "200",
+                                     "--sets", "baseline,+both"], DEV + ["scripts/rule_v1.py", "scripts/dev_rule_v1.py"], True),
+    ("rule v1, LOSS target 200 ms, recal 10 days",
+     ["scripts/dev_rule_v1.py", "--target", "rule", "--horizon-ms", "200", "--sets", "baseline", "--recal-days", "10"],
+     DEV + ["scripts/rule_v1.py", "scripts/dev_rule_v1.py"], True),
     ("IRE detector", ["scripts/ire_detect.py"], ["scripts/ire_detect.py", "src/extras.py"], True),
 ]
 # lines of a step's log that are noise in a Telegram summary
