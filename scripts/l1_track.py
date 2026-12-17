@@ -48,8 +48,9 @@ STEPS = [
     ("rule v1 re-score", ["scripts/dev_rule_v1.py"], DEV + ["scripts/rule_v1.py", "scripts/dev_rule_v1.py"], True),
     ("rule v1, LOSS target 200 ms", ["scripts/dev_rule_v1.py", "--target", "rule", "--horizon-ms", "200",
                                      "--sets", "baseline,+both"], DEV + ["scripts/rule_v1.py", "scripts/dev_rule_v1.py"], True),
-    ("rule v1, LOSS target 200 ms, recal 10 days",
-     ["scripts/dev_rule_v1.py", "--target", "rule", "--horizon-ms", "200", "--sets", "baseline", "--recal-days", "10"],
+    ("rule v1, LOSS target 300 ms, rolling threshold",
+     ["scripts/dev_rule_v1.py", "--target", "rule", "--horizon-ms", "300", "--sets", "baseline", "--rolling-days", "10",
+      "--fa", "0.035"],
      DEV + ["scripts/rule_v1.py", "scripts/dev_rule_v1.py"], True),
     ("IRE detector", ["scripts/ire_detect.py"], ["scripts/ire_detect.py", "src/extras.py"], True),
 ]
