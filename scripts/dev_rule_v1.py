@@ -227,8 +227,11 @@ def main():
         win = win.merge(ts, on=["shot_id", "t_end"], how="left")
         tcols = [c for c in ts.columns if c.startswith("ts_")]
         sets["+ts"] = base + tcols
+        acols_ = [c for c in win.columns if c.startswith("asm_")]
         if "+ts+asm" in a.sets.split(","):
-            sets["+ts+asm"] = base + tcols + [c for c in win.columns if c.startswith("asm_")]
+            sets["+ts+asm"] = base + tcols + acols_
+        if "+all+ts+asm" in a.sets.split(","):
+            sets["+all+ts+asm"] = base + bol + pcs + tcols + acols_
     sets = {k: v for k, v in sets.items() if k in a.sets.split(",")}
     hz = (a.horizon_ms or config.HORIZON_MS) / 1e3
     if a.target == "rule":
