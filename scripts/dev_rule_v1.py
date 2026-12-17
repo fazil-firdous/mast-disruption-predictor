@@ -169,6 +169,7 @@ def day_boot(frames, n_boot, rng):
 
 
 def main():
+    global FA
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--features", default=os.path.join(config.HOME_DIR, "data", "level1", "l1_features_dev.parquet"))
     ap.add_argument("--tag", default="v1")
@@ -188,7 +189,6 @@ def main():
     ap.add_argument("--fa", type=float, default=FA, help="false-alarm share the threshold is set for (default 0.05)")
     ap.add_argument("--folds", default=None, help="e.g. 'C:M6>M7,D:M5>M7' (default: the A and B development folds)")
     a = ap.parse_args()
-    global FA
     FA = a.fa
     cls = pd.read_parquet(os.path.join(config.HOME_DIR, "rule_v1", f"shot_classes_{a.tag}.parquet"))
     win, shots = dev_l1.load(a.features, config.HORIZON_MS)
