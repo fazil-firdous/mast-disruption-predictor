@@ -191,7 +191,7 @@ def analyse(a):
     piv = r.pivot_table(index=["feature", "lead"], columns="campaign", values="auc")
     camps = list(piv.columns)
     if len(camps) > 1:   # replicated: same direction in every campaign; rank by the weakest campaign
-        same = (np.sign(piv[camps] - 0.5).nunique(axis=1) == 1)
+        same = piv[camps].notna().all(axis=1) & (np.sign(piv[camps] - 0.5).nunique(axis=1) == 1)
         piv["min_sep"] = (piv[camps] - 0.5).abs().min(axis=1) + 0.5
         piv = piv[same]
     else:
