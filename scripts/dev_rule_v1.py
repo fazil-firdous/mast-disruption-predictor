@@ -185,8 +185,11 @@ def main():
                          "campaign's first N run days, which are then left out of the scoring")
     ap.add_argument("--rolling-days", type=int, default=0,
                     help="rolling recalibration: each test day's threshold from the previous N days' END/SMOOTH shots")
+    ap.add_argument("--fa", type=float, default=FA, help="false-alarm share the threshold is set for (default 0.05)")
     ap.add_argument("--folds", default=None, help="e.g. 'C:M6>M7,D:M5>M7' (default: the A and B development folds)")
     a = ap.parse_args()
+    global FA
+    FA = a.fa
     cls = pd.read_parquet(os.path.join(config.HOME_DIR, "rule_v1", f"shot_classes_{a.tag}.parquet"))
     win, shots = dev_l1.load(a.features, config.HORIZON_MS)
     keep = ["shot_id", "cls", "t_ft0", "t_pe", "w_start", "w_end", "t_d"]
@@ -216,6 +219,7 @@ def main():
     name_sfx = "" if a.target == "both" else f"_rule{int(round(hz * 1e3))}"
     name_sfx += f"_recal{a.recal_days}" if a.recal_days else ""
     name_sfx += f"_roll{a.rolling_days}" if a.rolling_days else ""
+    name_sfx += f"_fa{a.fa:g}" if a.fa != 0.05 else ""
     rng = np.random.default_rng(config.RANDOM_SEED)
     report = {}
     folds = dev_l1.FOLDS
