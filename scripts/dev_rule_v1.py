@@ -36,10 +36,17 @@ NEAREST = 40
 
 
 def k2_levels(frame, score):
-    """Per window: the K=2 alarm level min(score, previous score in the same shot and frame), NaN for the first."""
+    """Per window: the K=2 alarm level min(score, previous score in the same shot and frame).
+
+    NaN where there is no confirming window: the first window of a shot, a missing score, or a skipped 5 ms tick.
+    """
     s = pd.Series(score, index=frame.index)
     prev = s.groupby(frame["shot_id"]).shift(1)
-    return np.fmin(s.to_numpy(), prev.to_numpy()) if len(s) else np.array([])
+    if not len(s):
+        return np.array([])
+    step = frame.groupby("shot_id")["t_end"].diff().to_numpy()
+    # np.minimum keeps NaN; np.fmin would let a single window confirm itself
+    return np.where(step < 0.0075, np.minimum(s.to_numpy(), prev.to_numpy()), np.nan)
 
 
 def shot_table(frame, score, theta=None):
@@ -208,7 +215,8 @@ def main():
     # (NaN before that time, so nothing reaches back from the future), plus the flat-top age of the window
     ent_src = [c for c in (f + "_mean" for f in ENTRY) if c in win.columns]
     win = win.sort_values(["shot_id", "t_end"]).reset_index(drop=True)
-    first = win[win["t_end"] >= win["t_ft0"] + ENTRY_AGE].groupby("shot_id")[ent_src].first()
+    # one real row per shot: groupby.first() would fill a missing value from a later window
+    first = (win[win["t_end"] >= win["t_ft0"] + ENTRY_AGE].drop_duplicates("shot_id").set_index("shot_id")[ent_src])
     ent = first.add_prefix("entry_")
     win = win.merge(ent, left_on="shot_id", right_index=True, how="left")
     early = win["t_end"] < win["t_ft0"] + ENTRY_AGE
