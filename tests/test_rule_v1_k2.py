@@ -19,7 +19,7 @@ def first_alarm(scores, times=None, shots=None):
     return rule.shot_table(frame, np.array(scores, float), THETA)["t_alarm"]
 
 
-@pytest.mark.parametrize("scores", itertools.product((0.1, 0.9, np.nan), repeat=4))
+@pytest.mark.parametrize("scores", list(itertools.product((0.1, 0.9, np.nan), repeat=4)))
 def test_matches_two_adjacent_scores(scores):
     hits = [i for i in range(1, 4) if scores[i] >= THETA and scores[i - 1] >= THETA]
     got = first_alarm(scores).iloc[0]
