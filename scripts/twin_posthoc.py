@@ -546,7 +546,8 @@ def paired_mean_diff(a, b, n_boot=N_BOOT, seed=42):
     a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
     rng = np.random.default_rng(seed)
     idx = rng.integers(0, len(a), (n_boot, len(a)))
-    with np.errstate(invalid="ignore"):
+    with np.errstate(invalid="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)          # a resample may hold no cluster of one kind
         draws = np.nanmean(a[idx], axis=1) - np.nanmean(b[idx], axis=1)
     lo, hi = np.nanpercentile(draws, [2.5, 97.5])
     return float(np.nanmean(a) - np.nanmean(b)), float(lo), float(hi)

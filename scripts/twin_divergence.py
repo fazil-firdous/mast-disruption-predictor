@@ -10,6 +10,7 @@ Writes RESULTS_DIR/twin_divergence/. Outside every stamp.
 """
 import os
 import sys
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -77,14 +78,14 @@ def cluster_values(diff, cluster):
 
 
 def _t(values, scale, n):
-    with np.errstate(invalid="ignore", divide="ignore"):
+    with np.errstate(invalid="ignore", divide="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)          # a cell without any cluster is NaN
         t = np.sqrt(n) * np.nanmedian(values, axis=-1) / scale
     return np.where((n >= MIN_CLUSTERS) & (scale > 0), t, np.nan)
 
 
 def tstat(dc):
     """T per cell, shape (signals, leads)."""
-    import warnings
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         scale = MAD * np.nanmedian(np.abs(dc), axis=-1)
@@ -94,7 +95,6 @@ def tstat(dc):
 def max_t_null(dc, n_flips=N_FLIPS, seed=SEED, blocks=None):
     """Per-draw maximum |T| over all cells under whole-cluster sign flips (the same flip for every cell). blocks, if
     given, maps each cluster to a block and flips whole blocks together (amendment 2 sensitivity)."""
-    import warnings
     rng = np.random.default_rng(seed)
     flat = dc.reshape(-1, dc.shape[-1])
     with warnings.catch_warnings():
@@ -547,7 +547,6 @@ def run_mast():
                  f"{cells_sig} of {cells_ok} evaluable cells significant; placebo triplets {len(collected):,} in "
                  f"{cluster.max() + 1:,} clusters")
     dcs = res[("main", "case")]["dc"]
-    import warnings
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         zero = (np.nanmedian(np.abs(dcs), axis=-1) == 0) & (np.isfinite(dcs).sum(axis=-1) >= MIN_CLUSTERS)

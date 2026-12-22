@@ -6,7 +6,7 @@ zarr>=3,<4
 fsspec
 aiohttp
 requests
-scikit-learn
+scikit-learn<1.14  # 1.14 removes LogisticRegression(C=)
 matplotlib
 pytest
 tqdm

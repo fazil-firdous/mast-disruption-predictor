@@ -91,7 +91,8 @@ def export(out_dir, say=print):
     shutil.copy2(v3_runs.TWINS, os.path.join(out_dir, "programme_twins.csv"))
     with open(os.path.join(out_dir, "README.md"), "w") as f:
         f.write(README)
-    commit = os.popen("git rev-parse --short HEAD 2>/dev/null").read().strip()
+    with os.popen("git rev-parse --short HEAD 2>/dev/null") as out:
+        commit = out.read().strip()
     manifest = {"created": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "code_commit": commit,
                 "models": MODELS, "splits_per_model": {m: sorted(v) for m, v in counts.items()},
                 "rows": int(len(scores)), "discharges": int(scores["shot_id"].nunique()),

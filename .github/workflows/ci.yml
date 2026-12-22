@@ -15,7 +15,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python -m pytest -q -W error
+      # scikit-learn 1.10 warns that LogisticRegression(C=) will go in 1.14; requirements.txt stays below that
+      - run: python -m pytest -q -W error -W "ignore:'C' was deprecated:FutureWarning"
 
   live-data:
     runs-on: ubuntu-latest
