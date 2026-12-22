@@ -49,7 +49,7 @@ def our_split(table, seed=42, fractions=(0.6, 0.2, 0.2)):
     rng = np.random.default_rng(seed)
     out = {}
     for flag in (True, False):
-        ids = rng.permutation(table.loc[table["disrupted"] == flag, "shot"].to_numpy())
+        ids = rng.permutation(table.loc[table["disrupted"] == flag, "shot"].to_numpy(copy=True))
         n_tr, n_va = int(round(fractions[0] * len(ids))), int(round(fractions[1] * len(ids)))
         for i, s in enumerate(ids):
             out[int(s)] = "train" if i < n_tr else "val" if i < n_tr + n_va else "test"
